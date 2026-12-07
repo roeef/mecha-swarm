@@ -117,11 +117,12 @@ export class AIController {
       this._tryBuildNear(mainBase.x, mainBase.z, faction.buildingsByCategory.tech[0], 12, 22);
     }
 
-    // Counterplay: enemy Sky-Piercers -> build T2 AA turret, enemy Phantoms/Sub-Terrans -> T2 detector turret
+    // Counterplay: only hard/brutal bots build smart AA/detector counters
     const needsAAOrDetector =
-      enemy.factionId === 'skypiercers' ||
-      enemy.factionId === 'phantoms' ||
-      enemy.factionId === 'subterrans';
+      this.difficulty.useCounters &&
+      (enemy.factionId === 'skypiercers' ||
+        enemy.factionId === 'phantoms' ||
+        enemy.factionId === 'subterrans');
 
     if (turrets < 2) {
       const tTier = needsAAOrDetector && p.unlockedTier >= 2 ? 2 : 1;
@@ -129,33 +130,33 @@ export class AIController {
       this._tryBuildTowardCenter(mainBase.x, mainBase.z, def, 14, 24);
     }
 
-    // Upgrade to T2 / T3 Factories & Labs when unlocked
-    if (p.unlockedTier >= 2 && countCat('production', 2) === 0) {
+    // Upgrade to T2 / T3 Factories & Labs when unlocked (bounded by difficulty.maxTier)
+    if (p.unlockedTier >= 2 && this.difficulty.maxTier >= 2 && countCat('production', 2) === 0) {
       this._tryBuildNear(mainBase.x, mainBase.z, faction.buildingsByCategory.production[1], 13, 24);
     }
-    if (p.unlockedTier >= 2 && countCat('tech', 2) === 0) {
+    if (p.unlockedTier >= 2 && this.difficulty.maxTier >= 2 && countCat('tech', 2) === 0) {
       this._tryBuildNear(mainBase.x, mainBase.z, faction.buildingsByCategory.tech[1], 13, 25);
     }
-    if (p.unlockedTier >= 3 && countCat('production', 3) === 0) {
+    if (p.unlockedTier >= 3 && this.difficulty.maxTier >= 3 && countCat('production', 3) === 0) {
       this._tryBuildNear(mainBase.x, mainBase.z, faction.buildingsByCategory.production[2], 14, 26);
     }
 
     // Faction-weighted extras
     const extraTurretTarget = p.factionId === 'ironclads' ? 4 : 3;
-    if (turrets < extraTurretTarget && this.engine.time > 45) {
-      const def = faction.buildingsByCategory.offense[Math.min(p.unlockedTier, 3) - 1];
+    if (turrets < extraTurretTarget && this.engine.time > 45 && this.difficulty.expandAggression >= 0.3) {
+      const def = faction.buildingsByCategory.offense[Math.min(p.unlockedTier, this.difficulty.maxTier, 3) - 1];
       this._tryBuildTowardCenter(mainBase.x, mainBase.z, def, 15, 28);
     }
 
-    if (defenses < (p.factionId === 'ironclads' ? 2 : 1) && p.unlockedTier >= 2) {
+    if (defenses < (p.factionId === 'ironclads' ? 2 : 1) && p.unlockedTier >= 2 && this.difficulty.maxTier >= 2) {
       this._tryBuildTowardCenter(mainBase.x, mainBase.z, faction.buildingsByCategory.defense[1], 13, 22);
     }
 
-    if (supports === 0 && this.engine.time > 50) {
-      this._tryBuildNear(mainBase.x, mainBase.z, faction.buildingsByCategory.support[Math.min(p.unlockedTier, 2) - 1], 11, 20);
+    if (supports === 0 && this.engine.time > 50 && this.difficulty.expandAggression >= 0.3) {
+      this._tryBuildNear(mainBase.x, mainBase.z, faction.buildingsByCategory.support[Math.min(p.unlockedTier, this.difficulty.maxTier, 2) - 1], 11, 20);
     }
 
-    if (abilities < p.unlockedTier && this.engine.time > 40 && this.difficulty.microLevel >= 0.4) {
+    if (this.difficulty.useAbilities && abilities < Math.min(p.unlockedTier, this.difficulty.maxTier) && this.engine.time > 40) {
       const abDef = faction.buildingsByCategory.ability[abilities];
       if (abDef) this._tryBuildNear(mainBase.x, mainBase.z, abDef, 12, 24);
     }
@@ -171,11 +172,13 @@ export class AIController {
     if (idleLabs.length === 0) return;
 
     for (const lab of idleLabs) {
-      // Priority: Unlock T2 -> Weapons -> Armor -> Unlock T3 -> Mobility -> Protocol
       const candidates = faction.techTree.filter((t) => {
         if (p.researchedTechs[t.id]) return false;
         if (lab.tier < t.reqLabTier) return false;
         if (t.tier > p.unlockedTier) return false;
+        if (t.effect === 'unlock_t2' && (this.difficulty.maxTier ?? 3) < 2) return false;
+        if (t.effect === 'unlock_t3' && (this.difficulty.maxTier ?? 3) < 3) return false;
+        if (t.tier >= (this.difficulty.maxTier ?? 3) && t.effect === 'protocol' && (this.difficulty.maxTier ?? 3) < 3) return false;
         if (myBuildings.some((b) => b.playerId === this.playerId && b.researchQueue?.techId === t.id)) return false;
         return this.engine.canAfford(p, t.cost);
       });
@@ -218,7 +221,8 @@ export class AIController {
     // Train combat units weighted by unlocked tier and opponent faction
     const combatUnits = faction.units.filter((u) => u.role !== 'harvester' && u.tier <= p.unlockedTier);
     const enemyNeedsCounter =
-      enemy.factionId === 'skypiercers' || enemy.factionId === 'phantoms' || enemy.factionId === 'subterrans';
+      this.difficulty.useCounters &&
+      (enemy.factionId === 'skypiercers' || enemy.factionId === 'phantoms' || enemy.factionId === 'subterrans');
 
     for (const f of factories) {
       const eligible = combatUnits.filter((u) => u.tier <= f.tier);
@@ -312,11 +316,11 @@ export class AIController {
         }
       }
 
-      // Tactical abilities during combat
+      // Tactical abilities during combat (only when difficulty.useAbilities is true)
       const targetEnemy =
         intruder ||
         this.engine.units.find((u) => u.playerId !== this.playerId && !u.garrisonedIn && this.engine.isVisibleTo(this.playerId, u.x, u.z));
-      if (targetEnemy) {
+      if (this.difficulty.useAbilities && targetEnemy) {
         for (let idx = 2; idx >= 0; idx--) {
           if (p.unlockedAbilities[idx] && p.abilityCooldowns[idx] <= 0) {
             const ab = faction.abilities[idx];

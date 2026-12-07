@@ -35,7 +35,7 @@ export class RTSRenderer {
     this.camYaw = Math.PI * 0.25;
     this.camDist = 58;
     this.camPitch = 0.88;
-    this.edgePanEnabled = true;
+    this.edgePanEnabled = false;
 
     this.unitMeshes = new Map();
     this.buildingMeshes = new Map();

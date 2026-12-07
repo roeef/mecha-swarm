@@ -33,6 +33,7 @@ export const RESOURCE_INFO = {
 export const BUILDING_CATEGORIES = [
   {
     id: 'base',
+    icon: '🏛',
     name: 'בסיס ראשי',
     short: 'בסיס',
     hotkey: '1',
@@ -40,6 +41,7 @@ export const BUILDING_CATEGORIES = [
   },
   {
     id: 'offense',
+    icon: '🔫',
     name: 'התקפה',
     short: 'התקפה',
     hotkey: '2',
@@ -47,6 +49,7 @@ export const BUILDING_CATEGORIES = [
   },
   {
     id: 'production',
+    icon: '🏭',
     name: 'ייצור יחידות',
     short: 'ייצור',
     hotkey: '3',
@@ -54,6 +57,7 @@ export const BUILDING_CATEGORIES = [
   },
   {
     id: 'tech',
+    icon: '🧪',
     name: 'מחקר טכנולוגי',
     short: 'מחקר',
     hotkey: '4',
@@ -61,6 +65,7 @@ export const BUILDING_CATEGORIES = [
   },
   {
     id: 'control',
+    icon: '📡',
     name: 'שליטה',
     short: 'שליטה',
     hotkey: '5',
@@ -68,6 +73,7 @@ export const BUILDING_CATEGORIES = [
   },
   {
     id: 'storage',
+    icon: '📦',
     name: 'אחסון',
     short: 'אחסון',
     hotkey: '6',
@@ -75,6 +81,7 @@ export const BUILDING_CATEGORIES = [
   },
   {
     id: 'defense',
+    icon: '🛡',
     name: 'הגנה',
     short: 'הגנה',
     hotkey: '7',
@@ -82,6 +89,7 @@ export const BUILDING_CATEGORIES = [
   },
   {
     id: 'support',
+    icon: '💚',
     name: 'ריפוי וחיזוקים',
     short: 'תמיכה',
     hotkey: '8',
@@ -89,6 +97,7 @@ export const BUILDING_CATEGORIES = [
   },
   {
     id: 'ability',
+    icon: '⚡',
     name: 'יכולות טקטיות',
     short: 'יכולות',
     hotkey: '9',
@@ -101,45 +110,85 @@ export const CATEGORY_BY_ID = Object.fromEntries(
 );
 
 export const DIFFICULTIES = {
+  beginner: {
+    id: 'beginner',
+    name: 'מתחיל',
+    iq: 60,
+    stars: '★☆☆☆☆',
+    desc: 'איטי וידידותי — נשאר בדרגה 1 ללא יכולות מיוחדות, מושלם ללמידה.',
+    decisionInterval: 3.6,
+    targetHarvesters: 3,
+    attackWaveSize: 4,
+    microLevel: 0.0,
+    expandAggression: 0.1,
+    resourceMultiplier: 0.7,
+    maxTier: 1,
+    useAbilities: false,
+    useCounters: false
+  },
   easy: {
     id: 'easy',
     name: 'קל',
-    decisionInterval: 2.2,
+    iq: 85,
+    stars: '★★☆☆☆',
+    desc: 'מתפתח ברוגע, מתקדם עד דרגה 2 וממעט להשתמש ביכולות.',
+    decisionInterval: 2.4,
     targetHarvesters: 5,
-    attackWaveSize: 5,
+    attackWaveSize: 6,
     microLevel: 0.25,
     expandAggression: 0.3,
-    resourceMultiplier: 0.9
+    resourceMultiplier: 0.85,
+    maxTier: 2,
+    useAbilities: false,
+    useCounters: false
   },
   normal: {
     id: 'normal',
     name: 'רגיל',
-    decisionInterval: 1.3,
+    iq: 110,
+    stars: '★★★☆☆',
+    desc: 'טקטיקן מאוזן — מגן על הבסיס, חוקר עד דרגה 3 ותוקף בגלים.',
+    decisionInterval: 1.35,
     targetHarvesters: 7,
     attackWaveSize: 8,
     microLevel: 0.55,
     expandAggression: 0.55,
-    resourceMultiplier: 1.0
+    resourceMultiplier: 1.0,
+    maxTier: 3,
+    useAbilities: true,
+    useCounters: false
   },
   hard: {
     id: 'hard',
     name: 'קשה',
+    iq: 140,
+    stars: '★★★★☆',
+    desc: 'מפקד חכם — בונה קאונטרים (נ"מ וגלאים) ומנצל יכולות פלג.',
     decisionInterval: 0.75,
     targetHarvesters: 9,
     attackWaveSize: 11,
     microLevel: 0.85,
     expandAggression: 0.8,
-    resourceMultiplier: 1.05
+    resourceMultiplier: 1.05,
+    maxTier: 3,
+    useAbilities: true,
+    useCounters: true
   },
   brutal: {
     id: 'brutal',
-    name: 'אכזרי',
-    decisionInterval: 0.45,
+    name: 'גאון (אכזרי)',
+    iq: 180,
+    stars: '★★★★★',
+    desc: 'בינה מלאכותית אגרסיבית — מיקרו מלא, מחקר מהיר וגלי מצור.',
+    decisionInterval: 0.42,
     targetHarvesters: 11,
     attackWaveSize: 14,
     microLevel: 1.0,
     expandAggression: 1.0,
-    resourceMultiplier: 1.15
+    resourceMultiplier: 1.15,
+    maxTier: 3,
+    useAbilities: true,
+    useCounters: true
   }
 };
 

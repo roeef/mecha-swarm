@@ -788,6 +788,150 @@ html, body {
   gap: 4px;
 }
 
+/* Bot IQ Selector Cards */
+.bot-iq-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 290px;
+  overflow-y: auto;
+}
+.iq-card {
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 7px;
+  padding: 7px 9px;
+  cursor: pointer;
+  text-align: right;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transition: border-color 0.15s, background 0.15s;
+}
+.iq-card:hover {
+  border-color: rgba(56, 189, 248, 0.6);
+}
+.iq-card.selected {
+  border-color: var(--accent);
+  background: rgba(14, 116, 144, 0.28);
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
+}
+.iq-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 700;
+  font-size: 12px;
+}
+.iq-badge {
+  background: rgba(56, 189, 248, 0.18);
+  color: var(--accent);
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.iq-stars {
+  color: #fbbf24;
+  font-size: 11px;
+}
+.iq-desc {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.3;
+}
+
+/* PeerJS P2P Multiplayer UI */
+.mp-hint {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.room-code-big {
+  font-size: 18px;
+  letter-spacing: 0.12em;
+  color: #facc15;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.invite-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.invite-row input {
+  flex: 1;
+  background: #09101c;
+  color: #93c5fd;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 5px;
+  padding: 5px 7px;
+  font-size: 11px;
+  direction: ltr;
+}
+.mp-error {
+  background: rgba(153, 27, 27, 0.45);
+  border: 1px solid #ef4444;
+  color: #fecaca;
+  padding: 6px 9px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+/* Top HUD Bot IQ & Coach Bar */
+.hud-bot-iq {
+  font-size: 10px;
+  color: #fbbf24;
+  font-weight: 600;
+}
+.coach-bar {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(12, 24, 42, 0.94);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  padding: 5px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  z-index: 11;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+  font-size: 12px;
+}
+.coach-act {
+  padding: 4px 10px;
+  font-size: 11px;
+}
+.coach-close {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-size: 16px;
+  cursor: pointer;
+  padding: 0 4px;
+}
+.help-card {
+  max-width: 480px;
+  text-align: right;
+}
+.help-card h2 {
+  font-size: 20px;
+  text-align: center;
+  color: var(--accent);
+}
+.help-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
 /* Responsive layout for narrower viewports / split panes */
 @media (max-width: 1120px) {
   .lobby-grid {

@@ -132,40 +132,109 @@ export class GameHUD {
     }
 
     this._renderAlerts(p.alerts);
-    this._renderQuickTechButton(snapshot, faction);
+    this._renderQuickButtons(snapshot, faction);
+    this._renderCoach(snapshot);
     this._renderMinimap(snapshot, mapData, camTarget);
     this._renderAbilities(p, faction);
     this._renderInspector(snapshot, selectedIds);
     this._renderCommandCard(snapshot, selectedIds, faction);
   }
 
-  _renderQuickTechButton(snapshot, faction) {
-    const btn = document.getElementById('btn-quick-tech');
-    if (!btn) return;
+  _renderQuickButtons(snapshot, faction) {
     const p = snapshot.player;
-    const completedLabs = snapshot.buildings.filter((b) => b.playerId === p.id && b.completed && b.category === 'tech');
-    const buildingLabs = snapshot.buildings.filter((b) => b.playerId === p.id && !b.completed && b.category === 'tech');
-    const allDone = Object.keys(p.researchedTechs).length >= faction.techTree.length;
 
-    btn.classList.remove('ready');
-    if (allDone) {
-      btn.textContent = '🧪 מחקר מלא';
-    } else if (completedLabs.length === 0) {
-      if (buildingLabs.length > 0) {
-        const pct = Math.round(buildingLabs[0].buildProgress * 100);
-        btn.textContent = `🧪 מעבדה בבנייה (${pct}%)`;
+    // 1. Quick Tech button
+    const techBtn = document.getElementById('btn-quick-tech');
+    if (techBtn) {
+      const completedLabs = snapshot.buildings.filter((b) => b.playerId === p.id && b.completed && b.category === 'tech');
+      const buildingLabs = snapshot.buildings.filter((b) => b.playerId === p.id && !b.completed && b.category === 'tech');
+      const allDone = Object.keys(p.researchedTechs).length >= faction.techTree.length;
+
+      techBtn.classList.remove('ready');
+      if (allDone) {
+        techBtn.textContent = '🧪 מחקר מלא';
+      } else if (completedLabs.length === 0) {
+        if (buildingLabs.length > 0) {
+          techBtn.textContent = `🧪 מעבדה (${Math.round(buildingLabs[0].buildProgress * 100)}%)`;
+        } else {
+          techBtn.textContent = '🧪 בנה מעבדה';
+        }
       } else {
-        btn.textContent = '🧪 בנה מעבדה';
+        const idleLab = completedLabs.find((b) => !b.researchQueue);
+        if (idleLab) {
+          techBtn.textContent = '🧪 מחקר (מוכן!)';
+          techBtn.classList.add('ready');
+        } else {
+          techBtn.textContent = `🧪 חוקר... (${Math.ceil(completedLabs[0].researchQueue.remaining)} שנ')`;
+        }
       }
+    }
+
+    // 2. Quick Factory button
+    const facBtn = document.getElementById('btn-quick-factory');
+    if (facBtn) {
+      const completedFacs = snapshot.buildings.filter((b) => b.playerId === p.id && b.completed && b.category === 'production');
+      const buildingFacs = snapshot.buildings.filter((b) => b.playerId === p.id && !b.completed && b.category === 'production');
+      facBtn.classList.remove('ready');
+      if (completedFacs.length > 0) {
+        facBtn.textContent = '🏭 אמן יחידות';
+        if (completedFacs.every((f) => f.queue.length === 0)) facBtn.classList.add('ready');
+      } else if (buildingFacs.length > 0) {
+        facBtn.textContent = `🏭 מפעל (${Math.round(buildingFacs[0].buildProgress * 100)}%)`;
+      } else {
+        facBtn.textContent = '🏭 בנה מפעל';
+      }
+    }
+
+    // 3. Select All Army button
+    const armyBtn = document.getElementById('btn-select-army');
+    if (armyBtn) {
+      const armyCount = snapshot.units.filter((u) => u.playerId === p.id && u.role !== 'harvester').length;
+      armyBtn.textContent = `⚔ כל הצבא (${armyCount})`;
+    }
+  }
+
+  _renderCoach(snapshot) {
+    const bar = document.getElementById('coach-bar');
+    if (!bar || bar.dataset.dismissed === '1') return;
+
+    const p = snapshot.player;
+    const hasFac = snapshot.buildings.some((b) => b.playerId === p.id && b.category === 'production');
+    const hasDoneFac = snapshot.buildings.some((b) => b.playerId === p.id && b.completed && b.category === 'production');
+    const hasLab = snapshot.buildings.some((b) => b.playerId === p.id && b.category === 'tech');
+    const armyCount = snapshot.units.filter((u) => u.playerId === p.id && u.role !== 'harvester').length;
+
+    const textEl = document.getElementById('coach-text');
+    const actBtn = document.getElementById('btn-coach-action');
+
+    if (!hasFac) {
+      textEl.textContent = 'צעד 1: בנה מפעל ייצור (🏭) כדי ליצור יחידות קרב';
+      actBtn.textContent = 'בנה מפעל';
+      actBtn.dataset.step = 'factory';
+      actBtn.classList.remove('hidden');
+    } else if (!hasDoneFac) {
+      textEl.textContent = 'המפעל בבנייה... בעוד רגע תוכל לאמן לוחמים!';
+      actBtn.classList.add('hidden');
+    } else if (armyCount < 4) {
+      textEl.textContent = `צעד 2: בחר במפעל ואמן עוד לוחמים (${armyCount}/4)`;
+      actBtn.textContent = 'פתח מפעל';
+      actBtn.dataset.step = 'train';
+      actBtn.classList.remove('hidden');
+    } else if (!hasLab) {
+      textEl.textContent = 'צעד 3: בנה מעבדת מחקר (🧪) כדי לשדרג לדרגה 2';
+      actBtn.textContent = 'בנה מעבדה';
+      actBtn.dataset.step = 'tech';
+      actBtn.classList.remove('hidden');
+    } else if (p.unlockedTier < 2) {
+      textEl.textContent = 'צעד 4: לחץ על "🧪 מחקר" וחקור את Tier II Architecture';
+      actBtn.textContent = 'פתח מחקר';
+      actBtn.dataset.step = 'research';
+      actBtn.classList.remove('hidden');
     } else {
-      const idleLab = completedLabs.find((b) => !b.researchQueue);
-      if (idleLab) {
-        btn.textContent = '🧪 מחקר (מוכן!)';
-        btn.classList.add('ready');
-      } else {
-        const busyLab = completedLabs[0];
-        btn.textContent = `🧪 חוקר... (${Math.ceil(busyLab.researchQueue.remaining)} שנ')`;
-      }
+      textEl.textContent = 'מצוין! לחץ "⚔ כל הצבא" ואז קליק ימני על בסיס היריב במיני-מפה לתקיפה!';
+      actBtn.textContent = 'בחר כל הצבא';
+      actBtn.dataset.step = 'army';
+      actBtn.classList.remove('hidden');
     }
   }
 
@@ -482,7 +551,7 @@ export class GameHUD {
       const btn = document.createElement('button');
       btn.className = 'cmd-btn';
       btn.innerHTML = `
-        <div class="cb-top"><span>${cat.name}</span><span>[${cat.hotkey}]</span></div>
+        <div class="cb-top"><span>${cat.icon} ${cat.name}</span><span>[${cat.hotkey}]</span></div>
         <div class="cb-sub">3 גרסאות לפלג</div>
         <div class="cb-cost">${cat.desc.slice(0, 38)}...</div>
       `;

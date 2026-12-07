@@ -4,10 +4,12 @@ import { GameEngine } from '../shared/engine.js';
 import { AIController } from '../shared/ai.js';
 import { RTSRenderer } from './renderer.js';
 import { FactionPreview3D, GameHUD } from './hud.js';
+import { PeerMultiplayer } from './net.js';
 import { sound } from './audio.js';
 
 // App state
 let selectedFactionId = 'swarmers';
+let selectedDifficultyId = 'normal';
 let matchMode = 'skirmish'; // 'skirmish' | 'multiplayer'
 let inMatch = false;
 let paused = false;
@@ -19,14 +21,9 @@ let localPlayerId = 0;
 let latestSnapshot = null;
 let currentMap = null;
 
-// Online PvP WebSocket state
-let ws = null;
-let mpClientId = null;
-let currentLobby = null;
-
 // RTS Selection & Command state
 const selectedIds = new Set();
-const controlGroups = new Map(); // '1'..'9' -> Set<string>
+const controlGroups = new Map();
 let pendingBuildDef = null;
 let pendingAbilityIdx = null;
 let pendingHijackMode = false;
@@ -35,12 +32,12 @@ let dragStart = { x: 0, y: 0 };
 let lastClickTime = 0;
 let lastClickUnitDef = null;
 
-// Renderers & HUD
 const preview3D = new FactionPreview3D(document.getElementById('preview-canvas'));
 const rtsRenderer = new RTSRenderer(
   document.getElementById('game-canvas'),
   document.getElementById('overlay-canvas')
 );
+
 const hud = new GameHUD({
   onSelectBuild(bDef) {
     sound.click();
@@ -96,7 +93,76 @@ const hud = new GameHUD({
   }
 });
 
-// Initialize Faction Cards & AI Opponent Select
+// =========================================================================
+// PEERJS P2P ONLINE MULTIPLAYER ("לשחק ביחד")
+// =========================================================================
+function setMpError(msg) {
+  const errEl = document.getElementById('mp-error-banner');
+  if (!msg) {
+    errEl.classList.add('hidden');
+    errEl.textContent = '';
+  } else {
+    errEl.classList.remove('hidden');
+    errEl.textContent = msg;
+  }
+}
+
+const peerNet = new PeerMultiplayer({
+  onStatus(text, isOnline) {
+    const badge = document.getElementById('mp-conn-badge');
+    badge.textContent = text;
+    badge.classList.toggle('online', Boolean(isOnline));
+  },
+  onError(msg) {
+    if (inMatch && latestSnapshot) {
+      latestSnapshot.player.alerts.push({ text: msg, severity: 'danger', time: latestSnapshot.time });
+    } else {
+      setMpError(msg);
+    }
+  },
+  onCmdError(msg) {
+    if (latestSnapshot) {
+      latestSnapshot.player.alerts.push({ text: msg, severity: 'danger', time: latestSnapshot.time });
+    }
+  },
+  onLobbyUpdate(lobby) {
+    setMpError('');
+    const box = document.getElementById('mp-active-lobby');
+    box.classList.remove('hidden');
+    document.getElementById('lobby-code-display').textContent = lobby.code;
+    const inviteUrl = `${location.origin}${location.pathname}?room=${lobby.code}`;
+    document.getElementById('invite-link-input').value = inviteUrl;
+
+    document.getElementById('lobby-players-list').innerHTML = lobby.players
+      .map((p) => {
+        const f = FACTIONS_BY_ID[p.factionId];
+        const tag = p.role === 'host' ? 'מארח' : 'אורח';
+        return `<div>[${tag}] <b>${p.name}</b> • ${f?.emblem ?? ''} ${f?.name ?? p.factionId} — <b>${p.ready ? 'מוכן ✓' : 'ממתין...'}</b></div>`;
+      })
+      .join('');
+
+    document.getElementById('btn-lobby-start').style.display = lobby.isHost ? 'inline-block' : 'none';
+    document.getElementById('btn-lobby-ready').style.display = lobby.isHost ? 'none' : 'inline-block';
+  },
+  onMatchStart({ playerId, map }) {
+    setMpError('');
+    matchMode = 'multiplayer';
+    localPlayerId = playerId;
+    currentMap = map;
+    document.getElementById('hud-bot-iq').textContent = 'אונליין PvP חי';
+    enterMatchScreen();
+  },
+  onSnapshot(snapshot) {
+    latestSnapshot = snapshot;
+  }
+});
+
+function switchLobbyMode(mode) {
+  document.querySelectorAll('.mode-tab').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
+  document.getElementById('skirmish-panel').classList.toggle('active', mode === 'skirmish');
+  document.getElementById('multiplayer-panel').classList.toggle('active', mode === 'multiplayer');
+}
+
 function initLobbyUI() {
   const cardsEl = document.getElementById('faction-cards');
   const aiSelect = document.getElementById('ai-faction-select');
@@ -128,18 +194,34 @@ function initLobbyUI() {
     aiSelect.appendChild(opt);
   }
 
-  // Mode tabs
-  document.querySelectorAll('.mode-tab').forEach((btn) => {
+  // Render 5 Bot Intelligence (IQ) cards
+  const iqContainer = document.getElementById('bot-iq-cards');
+  for (const diff of Object.values(DIFFICULTIES)) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `iq-card${diff.id === selectedDifficultyId ? ' selected' : ''}`;
+    btn.dataset.diff = diff.id;
+    btn.innerHTML = `
+      <div class="iq-top">
+        <span>${diff.name} <span class="iq-stars">${diff.stars}</span></span>
+        <span class="iq-badge">IQ ${diff.iq}</span>
+      </div>
+      <div class="iq-desc">${diff.desc}</div>
+    `;
     btn.addEventListener('click', () => {
-      document.querySelectorAll('.mode-tab').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-      const mode = btn.dataset.mode;
-      document.getElementById('skirmish-panel').classList.toggle('active', mode === 'skirmish');
-      document.getElementById('multiplayer-panel').classList.toggle('active', mode === 'multiplayer');
+      selectedDifficultyId = diff.id;
+      document.querySelectorAll('.iq-card').forEach((el) => {
+        el.classList.toggle('selected', el.dataset.diff === diff.id);
+      });
+      sound.click();
     });
+    iqContainer.appendChild(btn);
+  }
+
+  document.querySelectorAll('.mode-tab').forEach((btn) => {
+    btn.addEventListener('click', () => switchLobbyMode(btn.dataset.mode));
   });
 
-  // Detail tabs
   document.querySelectorAll('.detail-tab').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.detail-tab').forEach((b) => b.classList.remove('active'));
@@ -150,6 +232,17 @@ function initLobbyUI() {
   });
 
   selectFaction(selectedFactionId);
+
+  // Auto-join room if opened via ?room=CODE invite link
+  const params = new URLSearchParams(location.search);
+  const roomParam = params.get('room');
+  if (roomParam) {
+    const code = roomParam.toUpperCase().trim();
+    switchLobbyMode('multiplayer');
+    document.getElementById('join-code-input').value = code;
+    const playerName = document.getElementById('player-name-input').value.trim() || 'Commander 2';
+    peerNet.joinRoom(code, playerName, selectedFactionId);
+  }
 }
 
 function selectFaction(factionId) {
@@ -166,19 +259,17 @@ function selectFaction(factionId) {
   document.getElementById('faction-passive-name').textContent = f.passive.name;
   document.getElementById('faction-passive-desc').textContent = f.passive.desc;
 
-  // Populate 27 Buildings (9 categories × 3 tiers)
   const bCatEl = document.getElementById('faction-buildings-catalog');
   bCatEl.innerHTML = BUILDING_CATEGORIES.map((cat) => {
     const items = f.buildingsByCategory[cat.id];
     return `
       <div class="cat-card">
-        <h5>${cat.name} (3)</h5>
+        <h5>${cat.icon} ${cat.name} (3)</h5>
         ${items.map((b) => `<div class="cat-item"><b>דרגה ${b.tier} ${b.name}</b> — ${b.cost.metal}M/${b.cost.energy}E/${b.cost.crystal}C</div>`).join('')}
       </div>
     `;
   }).join('');
 
-  // Populate 7 Units & 3 Abilities
   const uCatEl = document.getElementById('faction-units-catalog');
   uCatEl.innerHTML = `
     <div class="cat-card">
@@ -196,9 +287,7 @@ function selectFaction(factionId) {
   `;
 
   preview3D.showFaction(factionId);
-  if (ws && ws.readyState === 1) {
-    ws.send(JSON.stringify({ type: 'select_faction', factionId }));
-  }
+  peerNet.updateFaction(factionId);
 }
 
 // Start Skirmish vs AI
@@ -210,20 +299,60 @@ document.getElementById('btn-start-skirmish').addEventListener('click', () => {
     const others = FACTION_LIST.filter((f) => f.id !== selectedFactionId);
     aiFaction = others[Math.floor(Math.random() * others.length)].id;
   }
-  const diff = document.getElementById('ai-difficulty-select').value;
-  const diffMult = DIFFICULTIES[diff]?.resourceMultiplier ?? 1;
+  const diffObj = DIFFICULTIES[selectedDifficultyId] ?? DIFFICULTIES.normal;
 
   matchMode = 'skirmish';
   localPlayerId = 0;
   engine = new GameEngine({
     factions: [selectedFactionId, aiFaction],
-    names: [playerName, `${FACTIONS_BY_ID[aiFaction].name} AI (${diff.toUpperCase()})`],
-    resourceMultipliers: [1, diffMult]
+    names: [playerName, `${FACTIONS_BY_ID[aiFaction].name} (${diffObj.name})`],
+    resourceMultipliers: [1, diffObj.resourceMultiplier]
   });
-  aiBot = new AIController(engine, 1, diff);
+  aiBot = new AIController(engine, 1, diffObj.id);
   currentMap = engine.map;
   latestSnapshot = engine.getSnapshotForPlayer(0);
+  document.getElementById('hud-bot-iq').textContent = `בוט: ${diffObj.name} (IQ ${diffObj.iq})`;
   enterMatchScreen();
+});
+
+// Multiplayer Lobby Buttons
+document.getElementById('btn-create-lobby').addEventListener('click', () => {
+  sound.click();
+  setMpError('');
+  const playerName = document.getElementById('player-name-input').value.trim() || 'Commander 1';
+  peerNet.createRoom(playerName, selectedFactionId);
+});
+
+document.getElementById('btn-join-code').addEventListener('click', () => {
+  sound.click();
+  setMpError('');
+  const code = document.getElementById('join-code-input').value.trim();
+  const playerName = document.getElementById('player-name-input').value.trim() || 'Commander 2';
+  peerNet.joinRoom(code, playerName, selectedFactionId);
+});
+
+document.getElementById('btn-leave-lobby').addEventListener('click', () => {
+  peerNet.disconnect();
+  document.getElementById('mp-active-lobby').classList.add('hidden');
+});
+
+document.getElementById('btn-copy-invite').addEventListener('click', () => {
+  const input = document.getElementById('invite-link-input');
+  if (!input.value) return;
+  navigator.clipboard?.writeText(input.value).catch(() => {});
+  const btn = document.getElementById('btn-copy-invite');
+  btn.textContent = 'הועתק ✓';
+  setTimeout(() => { btn.textContent = '📋 העתק קישור'; }, 1800);
+});
+
+document.getElementById('btn-lobby-ready').addEventListener('click', () => {
+  sound.click();
+  peerNet.toggleReady();
+});
+
+document.getElementById('btn-lobby-start').addEventListener('click', () => {
+  sound.click();
+  peerNet.startMatch();
 });
 
 function enterMatchScreen() {
@@ -236,10 +365,16 @@ function enterMatchScreen() {
   pendingHijackMode = false;
   hud.reset();
 
+  const coachBar = document.getElementById('coach-bar');
+  coachBar.dataset.dismissed = '0';
+  coachBar.classList.remove('hidden');
+
+  document.getElementById('help-modal').classList.add('hidden');
   document.getElementById('match-end-modal').classList.add('hidden');
   document.getElementById('lobby-screen').classList.remove('active');
   document.getElementById('game-screen').classList.add('active');
   document.getElementById('btn-pause').style.display = matchMode === 'skirmish' ? 'inline-block' : 'none';
+  document.getElementById('btn-edge-pan').textContent = `תזוזת קצוות: ${rtsRenderer.edgePanEnabled ? 'פעיל' : 'כבוי'}`;
 
   rtsRenderer.resize();
   rtsRenderer.initMap(currentMap, localPlayerId);
@@ -250,14 +385,18 @@ function exitToLobby() {
   engine = null;
   aiBot = null;
   latestSnapshot = null;
+  if (matchMode === 'multiplayer') {
+    peerNet.disconnect();
+    document.getElementById('mp-active-lobby').classList.add('hidden');
+  }
   document.getElementById('game-screen').classList.remove('active');
   document.getElementById('lobby-screen').classList.add('active');
   preview3D.resize();
 }
 
 document.getElementById('btn-exit-match').addEventListener('click', () => {
-  if (matchMode === 'multiplayer' && ws && ws.readyState === 1) {
-    ws.send(JSON.stringify({ type: 'forfeit' }));
+  if (matchMode === 'multiplayer') {
+    peerNet.forfeit();
   }
   exitToLobby();
 });
@@ -279,7 +418,47 @@ document.getElementById('btn-edge-pan').addEventListener('click', () => {
   document.getElementById('btn-edge-pan').textContent = `תזוזת קצוות: ${rtsRenderer.edgePanEnabled ? 'פעיל' : 'כבוי'}`;
 });
 
-document.getElementById('btn-quick-tech').addEventListener('click', () => {
+// Accessibility & Quick Action Toolbar Buttons
+function openQuickCategory(catId) {
+  selectedIds.clear();
+  pendingBuildDef = null;
+  pendingAbilityIdx = null;
+  hud.activeCategory = catId;
+  hud._lastCmdKey = '';
+  hud._lastInspectorKey = '';
+}
+
+document.getElementById('btn-center-base').addEventListener('click', () => {
+  if (!inMatch || !latestSnapshot) return;
+  sound.click();
+  const base = latestSnapshot.buildings.find((b) => b.playerId === localPlayerId && b.category === 'base');
+  if (base) {
+    rtsRenderer.jumpTo(base.x, base.z);
+  } else if (currentMap?.spawns[localPlayerId]) {
+    const sp = currentMap.spawns[localPlayerId];
+    rtsRenderer.jumpTo(sp.x, sp.z);
+  }
+});
+
+function handleQuickFactory() {
+  if (!inMatch || !latestSnapshot) return;
+  sound.click();
+  const facs = latestSnapshot.buildings.filter((b) => b.playerId === localPlayerId && b.completed && b.category === 'production');
+  if (facs.length > 0) {
+    const target = facs.find((f) => f.queue.length === 0) || facs[0];
+    selectedIds.clear();
+    selectedIds.add(target.id);
+    pendingBuildDef = null;
+    pendingAbilityIdx = null;
+    hud.activeCategory = null;
+    hud._lastCmdKey = '';
+    hud._lastInspectorKey = '';
+  } else {
+    openQuickCategory('production');
+  }
+}
+
+function handleQuickTech() {
   if (!inMatch || !latestSnapshot) return;
   sound.click();
   const labs = latestSnapshot.buildings.filter((b) => b.playerId === localPlayerId && b.completed && b.category === 'tech');
@@ -293,13 +472,58 @@ document.getElementById('btn-quick-tech').addEventListener('click', () => {
     hud._lastCmdKey = '';
     hud._lastInspectorKey = '';
   } else {
-    selectedIds.clear();
-    hud.activeCategory = 'tech';
-    hud._lastCmdKey = '';
+    openQuickCategory('tech');
+  }
+}
+
+function handleSelectAllArmy() {
+  if (!inMatch || !latestSnapshot) return;
+  sound.click();
+  selectedIds.clear();
+  for (const u of latestSnapshot.units) {
+    if (u.playerId === localPlayerId && u.role !== 'harvester') {
+      selectedIds.add(u.id);
+    }
+  }
+  hud._lastInspectorKey = '';
+}
+
+document.getElementById('btn-quick-factory').addEventListener('click', handleQuickFactory);
+document.getElementById('btn-quick-tech').addEventListener('click', handleQuickTech);
+document.getElementById('btn-select-army').addEventListener('click', handleSelectAllArmy);
+
+document.getElementById('btn-coach-action').addEventListener('click', () => {
+  const step = document.getElementById('btn-coach-action').dataset.step;
+  if (step === 'factory') openQuickCategory('production');
+  else if (step === 'train') handleQuickFactory();
+  else if (step === 'tech') openQuickCategory('tech');
+  else if (step === 'research') handleQuickTech();
+  else if (step === 'army') handleSelectAllArmy();
+});
+
+document.getElementById('btn-coach-close').addEventListener('click', () => {
+  const bar = document.getElementById('coach-bar');
+  bar.dataset.dismissed = '1';
+  bar.classList.add('hidden');
+});
+
+document.getElementById('btn-help').addEventListener('click', () => {
+  if (!inMatch) return;
+  document.getElementById('help-modal').classList.remove('hidden');
+  if (matchMode === 'skirmish') {
+    paused = true;
+    document.getElementById('btn-pause').textContent = '▶ המשך';
   }
 });
 
-// Unified command dispatch (Skirmish local or WebSocket PvP)
+document.getElementById('btn-close-help').addEventListener('click', () => {
+  document.getElementById('help-modal').classList.add('hidden');
+  if (matchMode === 'skirmish') {
+    paused = false;
+    document.getElementById('btn-pause').textContent = '⏸ השהה';
+  }
+});
+
 function sendCommand(cmd) {
   if (!inMatch) return;
   if (matchMode === 'skirmish' && engine) {
@@ -307,181 +531,10 @@ function sendCommand(cmd) {
     if (!res.ok && res.error) {
       engine._pushAlert(localPlayerId, res.error, 'danger');
     }
-  } else if (matchMode === 'multiplayer' && ws && ws.readyState === 1) {
-    ws.send(JSON.stringify({ type: 'cmd', cmd }));
+  } else if (matchMode === 'multiplayer') {
+    peerNet.sendCommand(cmd);
   }
 }
-
-// =========================================================================
-// ONLINE PVP WEBSOCKET MULTIPLAYER
-// =========================================================================
-function connectMultiplayer() {
-  if (ws && ws.readyState === 1) return;
-  const customUrl = document.getElementById('mp-server-url')?.value.trim();
-  const isStaticHost = location.hostname.endsWith('github.io');
-  if (!customUrl && isStaticHost) {
-    const badge = document.getElementById('mp-conn-badge');
-    badge.textContent = 'אירוח סטטי — הזן כתובת שרת PvP או הרץ מקומית';
-    badge.classList.remove('online');
-    return;
-  }
-  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const targetUrl = customUrl || `${proto}//${location.host}`;
-  ws = new WebSocket(targetUrl);
-
-  ws.onopen = () => {
-    const badge = document.getElementById('mp-conn-badge');
-    badge.textContent = 'מחובר';
-    badge.classList.add('online');
-    ws.send(JSON.stringify({
-      type: 'list_lobbies',
-      name: document.getElementById('player-name-input').value.trim() || 'Commander',
-      factionId: selectedFactionId
-    }));
-  };
-
-  ws.onclose = () => {
-    const badge = document.getElementById('mp-conn-badge');
-    badge.textContent = 'לא מחובר';
-    badge.classList.remove('online');
-    document.getElementById('mp-queue-banner').classList.add('hidden');
-    document.getElementById('mp-active-lobby').classList.add('hidden');
-  };
-
-  ws.onmessage = (ev) => {
-    const msg = JSON.parse(ev.data);
-    switch (msg.type) {
-      case 'welcome':
-        mpClientId = msg.clientId;
-        break;
-      case 'queue_status':
-        document.getElementById('mp-queue-banner').classList.toggle('hidden', !msg.queued);
-        break;
-      case 'lobbies_list':
-        renderOpenLobbies(msg.lobbies);
-        break;
-      case 'lobby_update':
-        currentLobby = msg.lobby;
-        renderActiveLobby(msg.lobby);
-        break;
-      case 'match_start':
-        matchMode = 'multiplayer';
-        localPlayerId = msg.playerId;
-        currentMap = msg.map;
-        document.getElementById('mp-queue-banner').classList.add('hidden');
-        document.getElementById('mp-active-lobby').classList.add('hidden');
-        enterMatchScreen();
-        break;
-      case 'state':
-        latestSnapshot = msg.snapshot;
-        break;
-      case 'error':
-      case 'cmd_error':
-        if (latestSnapshot) {
-          latestSnapshot.player.alerts.push({ text: msg.message, severity: 'danger' });
-        } else {
-          alert(msg.message);
-        }
-        break;
-    }
-  };
-}
-
-function renderOpenLobbies(lobbies) {
-  const listEl = document.getElementById('open-lobbies-list');
-  if (lobbies.length === 0) {
-    listEl.innerHTML = `<div class="empty-inspector">אין חדרים פתוחים כרגע. צור חדר חדש או השתמש בחיפוש משחק מהיר!</div>`;
-    return;
-  }
-  listEl.innerHTML = '';
-  for (const l of lobbies) {
-    const row = document.createElement('div');
-    row.className = 'lobby-row';
-    const f = FACTIONS_BY_ID[l.hostFaction];
-    row.innerHTML = `
-      <span><b>${l.code}</b> — ${l.hostName} (${f?.emblem ?? ''} ${f?.name ?? ''})</span>
-      <button class="btn-secondary">הצטרף</button>
-    `;
-    row.querySelector('button').onclick = () => {
-      connectMultiplayer();
-      ws.send(JSON.stringify({
-        type: 'join_lobby',
-        code: l.code,
-        name: document.getElementById('player-name-input').value.trim() || 'Commander',
-        factionId: selectedFactionId
-      }));
-    };
-    listEl.appendChild(row);
-  }
-}
-
-function renderActiveLobby(lobby) {
-  const box = document.getElementById('mp-active-lobby');
-  box.classList.remove('hidden');
-  document.getElementById('lobby-code-display').textContent = lobby.code;
-  document.getElementById('lobby-players-list').innerHTML = lobby.players
-    .map((p) => {
-      const f = FACTIONS_BY_ID[p.factionId];
-      return `<div>${p.name} • ${f?.emblem ?? ''} ${f?.name ?? p.factionId} — <b>${p.ready ? 'מוכן' : 'ממתין'}</b></div>`;
-    })
-    .join('');
-  document.getElementById('btn-lobby-start').style.display = lobby.hostId === mpClientId ? 'inline-block' : 'none';
-}
-
-document.getElementById('btn-mp-connect').addEventListener('click', connectMultiplayer);
-document.getElementById('btn-quick-match').addEventListener('click', () => {
-  connectMultiplayer();
-  const sendFind = () => {
-    ws.send(JSON.stringify({
-      type: 'find_match',
-      name: document.getElementById('player-name-input').value.trim() || 'Commander',
-      factionId: selectedFactionId
-    }));
-  };
-  if (ws.readyState === 1) sendFind();
-  else ws.addEventListener('open', sendFind, { once: true });
-});
-document.getElementById('btn-cancel-queue').addEventListener('click', () => {
-  ws?.send(JSON.stringify({ type: 'cancel_match' }));
-});
-document.getElementById('btn-create-lobby').addEventListener('click', () => {
-  connectMultiplayer();
-  const sendCreate = () => {
-    ws.send(JSON.stringify({
-      type: 'create_lobby',
-      name: document.getElementById('player-name-input').value.trim() || 'Commander',
-      factionId: selectedFactionId
-    }));
-  };
-  if (ws.readyState === 1) sendCreate();
-  else ws.addEventListener('open', sendCreate, { once: true });
-});
-document.getElementById('btn-join-code').addEventListener('click', () => {
-  const code = document.getElementById('join-code-input').value.trim();
-  if (!code) return;
-  connectMultiplayer();
-  const sendJoin = () => {
-    ws.send(JSON.stringify({
-      type: 'join_lobby',
-      code,
-      name: document.getElementById('player-name-input').value.trim() || 'Commander',
-      factionId: selectedFactionId
-    }));
-  };
-  if (ws.readyState === 1) sendJoin();
-  else ws.addEventListener('open', sendJoin, { once: true });
-});
-document.getElementById('btn-leave-lobby').addEventListener('click', () => {
-  ws?.send(JSON.stringify({ type: 'leave_lobby' }));
-  document.getElementById('mp-active-lobby').classList.add('hidden');
-});
-document.getElementById('btn-lobby-ready').addEventListener('click', () => {
-  const me = currentLobby?.players.find((p) => p.clientId === mpClientId);
-  ws?.send(JSON.stringify({ type: 'set_ready', ready: !me?.ready }));
-});
-document.getElementById('btn-lobby-start').addEventListener('click', () => {
-  ws?.send(JSON.stringify({ type: 'start_match' }));
-});
 
 // =========================================================================
 // IN-GAME INPUT HANDLING (Box Select, Right-Click Context, Minimap, Hotkeys)
@@ -532,7 +585,6 @@ gameCanvas.addEventListener('mousedown', (e) => {
   const wp = rtsRenderer.screenToWorld(e.clientX, e.clientY);
 
   if (e.button === 0) {
-    // Left click: Build placement / Ability cast / Hijack / Box selection
     if (pendingBuildDef && wp) {
       sendCommand({ type: 'build', buildingDefId: pendingBuildDef.id, x: wp.x, z: wp.z });
       sound.build();
@@ -565,7 +617,6 @@ gameCanvas.addEventListener('mousedown', (e) => {
     dragStart = { x: e.clientX, y: e.clientY };
     rtsRenderer.dragBox = { x1: e.clientX, y1: e.clientY, x2: e.clientX, y2: e.clientY };
   } else if (e.button === 2) {
-    // Right-click cancels placement OR issues contextual RTS order
     if (pendingBuildDef || pendingAbilityIdx !== null || pendingHijackMode) {
       pendingBuildDef = null;
       pendingAbilityIdx = null;
@@ -589,7 +640,6 @@ window.addEventListener('mouseup', (e) => {
   if (!e.shiftKey) selectedIds.clear();
 
   if (dist < 8) {
-    // Single click selection (with double-click select similar!)
     const wp = rtsRenderer.screenToWorld(e.clientX, e.clientY);
     if (!wp) return;
     const hitUnit = findEntityAt(wp.x, wp.z, (u) => !u.category);
@@ -615,7 +665,6 @@ window.addEventListener('mouseup', (e) => {
       sound.click();
     }
   } else {
-    // Marquee box-selection (prioritize friendly units)
     const minX = Math.min(box.x1, box.x2);
     const maxX = Math.max(box.x1, box.x2);
     const minY = Math.min(box.y1, box.y2);
@@ -657,7 +706,6 @@ function findEntityAt(wx, wz, filterFn) {
 function issueContextRightClick(wx, wz) {
   if (!latestSnapshot || selectedIds.size === 0) return;
 
-  // Check if a production building is selected -> set rally point
   const selBuilding = latestSnapshot.buildings.find((b) => selectedIds.has(b.id) && b.playerId === localPlayerId);
   if (selBuilding && selBuilding.category === 'production') {
     sendCommand({ type: 'setRally', buildingId: selBuilding.id, x: wx, z: wz });
@@ -671,7 +719,6 @@ function issueContextRightClick(wx, wz) {
     .map((u) => u.id);
   if (unitIds.length === 0) return;
 
-  // 1. Right-click enemy -> attackTarget
   const enemy = findEntityAt(wx, wz, (e) => e.playerId !== localPlayerId);
   if (enemy) {
     sendCommand({ type: 'attackTarget', unitIds, targetId: enemy.id });
@@ -680,7 +727,6 @@ function issueContextRightClick(wx, wz) {
     return;
   }
 
-  // 2. Right-click friendly bunker -> garrison
   const bunker = findEntityAt(wx, wz, (b) => {
     if (!b.category || b.playerId !== localPlayerId || !b.completed) return false;
     const def = getBuildingDef(b.factionId, b.defId);
@@ -693,7 +739,6 @@ function issueContextRightClick(wx, wz) {
     return;
   }
 
-  // 3. Right-click resource node -> gather (if harvesters selected)
   for (const r of latestSnapshot.resources) {
     if (Math.hypot(r.x - wx, r.z - wz) <= r.radius + 1.8) {
       sendCommand({ type: 'gather', unitIds, resourceId: r.id });
@@ -703,7 +748,6 @@ function issueContextRightClick(wx, wz) {
     }
   }
 
-  // 4. Right-click wreckage -> scavenge (Junk-Weavers)
   for (const wk of latestSnapshot.wreckages) {
     if (Math.hypot(wk.x - wx, wk.z - wz) <= 2.4) {
       sendCommand({ type: 'scavenge', unitIds, wreckId: wk.id });
@@ -713,13 +757,11 @@ function issueContextRightClick(wx, wz) {
     }
   }
 
-  // 5. Default -> move
   sendCommand({ type: 'move', unitIds, x: wx, z: wz });
   rtsRenderer.spawnOrderMarker(wx, wz, 0x22c55e);
   sound.order();
 }
 
-// Minimap navigation & command
 const minimapCanvas = document.getElementById('minimap-canvas');
 minimapCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
 minimapCanvas.addEventListener('mousedown', (e) => {

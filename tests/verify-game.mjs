@@ -178,10 +178,11 @@ function testFactionSignatureMechanics() {
 
 function testAISkirmishesAllDifficulties() {
   const pairs = [
-    ['swarmers', 'ironclads', 'easy'],
-    ['phantoms', 'skypiercers', 'normal'],
-    ['subterrans', 'parasites', 'hard'],
-    ['biolumes', 'junkweavers', 'brutal']
+    ['swarmers', 'ironclads', 'beginner'],
+    ['phantoms', 'skypiercers', 'easy'],
+    ['subterrans', 'parasites', 'normal'],
+    ['biolumes', 'junkweavers', 'hard'],
+    ['ironclads', 'skypiercers', 'brutal']
   ];
   for (const [f0, f1, diff] of pairs) {
     const eng = new GameEngine({ factions: [f0, f1], seed: 777 });
@@ -194,8 +195,12 @@ function testAISkirmishesAllDifficulties() {
     }
     assert.ok(eng.players[0].stats.buildingsBuilt >= 2, `${f0} AI (${diff}) should construct buildings`);
     assert.ok(eng.players[1].stats.buildingsBuilt >= 2, `${f1} AI (${diff}) should construct buildings`);
+    if (diff === 'beginner') {
+      assert.equal(eng.players[0].unlockedTier, 1, 'Beginner AI (IQ 60) must stay at Tier 1');
+      assert.equal(eng.players[1].unlockedTier, 1, 'Beginner AI (IQ 60) must stay at Tier 1');
+    }
   }
-  console.log('✓ Verified AI skirmishes across all 8 factions and 4 difficulties (Easy/Normal/Hard/Brutal)');
+  console.log('✓ Verified AI skirmishes across all 8 factions and 5 Bot IQ tiers (Beginner/Easy/Normal/Hard/Brutal)');
 }
 
 async function testWebSocketMultiplayer() {
