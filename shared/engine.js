@@ -964,6 +964,9 @@ export class GameEngine {
           b.completed = true;
           b.shield = b.shieldMax;
           p.stats.buildingsBuilt++;
+          if (b.category === 'tech') {
+            this._pushAlert(p.id, 'מעבדת המחקר מוכנה! לחץ על כפתור "🧪 מחקר" למעלה כדי לחקור.', 'success');
+          }
           this._pushEvent('buildDone', { x: b.x, z: b.z, playerId: b.playerId });
         }
         continue;
@@ -1003,7 +1006,8 @@ export class GameEngine {
 
       // Tech Research queue
       if (b.researchQueue && b.empTimer <= 0) {
-        b.researchQueue.remaining -= dt;
+        const resSpeed = 1 + (def.researchSpeedBonus ?? 0);
+        b.researchQueue.remaining -= dt * resSpeed;
         if (b.researchQueue.remaining <= 0) {
           const tech = getTechDef(p.factionId, b.researchQueue.techId);
           b.researchQueue = null;

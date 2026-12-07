@@ -11,8 +11,8 @@ function makeTechTree(factionId, prefix, protocolName, protocolDesc) {
       name: `${prefix} Tier II Architecture`,
       tier: 1,
       reqLabTier: 1,
-      cost: c(160, 110, 60),
-      time: 12,
+      cost: c(95, 65, 30),
+      time: 6,
       effect: 'unlock_t2',
       desc: 'פותח מבנים מדרגה 2 בכל 9 הקטגוריות ויחידות קרב מדרגה 2.'
     },
@@ -20,9 +20,9 @@ function makeTechTree(factionId, prefix, protocolName, protocolDesc) {
       id: `${factionId}_unlock_t3`,
       name: `${prefix} Tier III Apex Core`,
       tier: 2,
-      reqLabTier: 2,
-      cost: c(280, 220, 150),
-      time: 16,
+      reqLabTier: 1,
+      cost: c(165, 125, 75),
+      time: 8,
       effect: 'unlock_t3',
       desc: 'פותח מבני עילית מדרגה 3, יכולות-על ויחידות קצה.'
     },
@@ -31,8 +31,8 @@ function makeTechTree(factionId, prefix, protocolName, protocolDesc) {
       name: `${prefix} Weapon Calibration`,
       tier: 1,
       reqLabTier: 1,
-      cost: c(120, 90, 40),
-      time: 10,
+      cost: c(75, 50, 20),
+      time: 5.5,
       effect: 'weapons',
       bonus: 0.18,
       desc: 'מגדיל את נזק ההתקפה של כל היחידות והצריחים ב-18%.'
@@ -42,8 +42,8 @@ function makeTechTree(factionId, prefix, protocolName, protocolDesc) {
       name: `${prefix} Carapace Alloying`,
       tier: 1,
       reqLabTier: 1,
-      cost: c(130, 70, 40),
-      time: 10,
+      cost: c(80, 45, 20),
+      time: 5.5,
       effect: 'armor',
       bonus: 2,
       desc: 'מוסיף +2 שריון ו-+12% נקודות חיים מרביות לכל היחידות והמבנים.'
@@ -52,9 +52,9 @@ function makeTechTree(factionId, prefix, protocolName, protocolDesc) {
       id: `${factionId}_mobility`,
       name: `${prefix} Servo Overclock`,
       tier: 2,
-      reqLabTier: 2,
-      cost: c(140, 130, 60),
-      time: 11,
+      reqLabTier: 1,
+      cost: c(85, 75, 30),
+      time: 6,
       effect: 'mobility',
       bonus: 0.16,
       desc: 'מאץ את מהירות התנועה של היחידות וקצב האיסוף ב-16%.'
@@ -63,9 +63,9 @@ function makeTechTree(factionId, prefix, protocolName, protocolDesc) {
       id: `${factionId}_protocol`,
       name: protocolName,
       tier: 3,
-      reqLabTier: 3,
-      cost: c(220, 200, 160),
-      time: 14,
+      reqLabTier: 1,
+      cost: c(135, 115, 85),
+      time: 7.5,
       effect: 'protocol',
       desc: protocolDesc
     }
@@ -84,7 +84,15 @@ function buildCategoryDefs(factionId, mod, specs) {
       const id = `${factionId}_${cat.id}_t${tier}`;
       const baseHp = Math.round((raw.hp ?? (tier === 1 ? 380 : tier === 2 ? 680 : 1150)) * (mod.hpMult ?? 1));
       const baseArmor = Math.max(0, Math.round((raw.armor ?? (tier === 1 ? 1 : tier === 2 ? 3 : 5)) + (mod.armorBonus ?? 0)));
-      const baseBuildTime = Math.max(3.5, +((raw.buildTime ?? (tier === 1 ? 6 : tier === 2 ? 9.5 : 13.5)) * (mod.buildTimeMult ?? 1)).toFixed(1));
+      const rawBuildTime = (raw.buildTime ?? (tier === 1 ? 6 : tier === 2 ? 9.5 : 13.5)) * (mod.buildTimeMult ?? 1);
+      const baseBuildTime = Math.max(3.5, +(rawBuildTime * (cat.id === 'tech' ? 0.7 : 1)).toFixed(1));
+      const cost = cat.id === 'tech'
+        ? {
+            metal: Math.round((raw.cost.metal * 0.65) / 5) * 5,
+            energy: Math.round((raw.cost.energy * 0.65) / 5) * 5,
+            crystal: Math.round((raw.cost.crystal * 0.65) / 5) * 5
+          }
+        : raw.cost;
       buildings.push({
         id,
         factionId,
@@ -93,7 +101,7 @@ function buildCategoryDefs(factionId, mod, specs) {
         techReq: tier,
         name: raw.name,
         desc: raw.desc,
-        cost: raw.cost,
+        cost,
         controlCost: cat.id === 'control' ? 0 : (raw.controlCost ?? (tier === 1 ? 1 : tier === 2 ? 2 : 3)),
         controlGain: cat.id === 'base' ? (raw.controlGain ?? (tier === 1 ? 12 : tier === 2 ? 16 : 22)) : cat.id === 'control' ? (raw.controlGain ?? (tier === 1 ? 10 : tier === 2 ? 20 : 34)) : 0,
         storageGain: cat.id === 'storage' ? raw.storageGain : (cat.id === 'base' ? raw.storageGain ?? { metal: 250 * tier, energy: 150 * tier, crystal: 100 * tier } : null),
@@ -104,6 +112,7 @@ function buildCategoryDefs(factionId, mod, specs) {
         radius: raw.radius ?? (cat.id === 'base' ? 4.2 : tier === 3 ? 3.2 : 2.5),
         sightRange: raw.sightRange ?? (cat.id === 'base' ? 28 : tier === 3 ? 24 : 18),
         buildSpeedBonus: raw.buildSpeedBonus ?? (cat.id === 'base' ? (tier - 1) * 0.2 : 0),
+        researchSpeedBonus: cat.id === 'tech' ? (tier - 1) * 0.4 : 0,
         damage: raw.damage ?? 0,
         range: raw.range ?? 0,
         fireRate: raw.fireRate ?? 1.2,

@@ -132,10 +132,41 @@ export class GameHUD {
     }
 
     this._renderAlerts(p.alerts);
+    this._renderQuickTechButton(snapshot, faction);
     this._renderMinimap(snapshot, mapData, camTarget);
     this._renderAbilities(p, faction);
     this._renderInspector(snapshot, selectedIds);
     this._renderCommandCard(snapshot, selectedIds, faction);
+  }
+
+  _renderQuickTechButton(snapshot, faction) {
+    const btn = document.getElementById('btn-quick-tech');
+    if (!btn) return;
+    const p = snapshot.player;
+    const completedLabs = snapshot.buildings.filter((b) => b.playerId === p.id && b.completed && b.category === 'tech');
+    const buildingLabs = snapshot.buildings.filter((b) => b.playerId === p.id && !b.completed && b.category === 'tech');
+    const allDone = Object.keys(p.researchedTechs).length >= faction.techTree.length;
+
+    btn.classList.remove('ready');
+    if (allDone) {
+      btn.textContent = '🧪 מחקר מלא';
+    } else if (completedLabs.length === 0) {
+      if (buildingLabs.length > 0) {
+        const pct = Math.round(buildingLabs[0].buildProgress * 100);
+        btn.textContent = `🧪 מעבדה בבנייה (${pct}%)`;
+      } else {
+        btn.textContent = '🧪 בנה מעבדה';
+      }
+    } else {
+      const idleLab = completedLabs.find((b) => !b.researchQueue);
+      if (idleLab) {
+        btn.textContent = '🧪 מחקר (מוכן!)';
+        btn.classList.add('ready');
+      } else {
+        const busyLab = completedLabs[0];
+        btn.textContent = `🧪 חוקר... (${Math.ceil(busyLab.researchQueue.remaining)} שנ')`;
+      }
+    }
   }
 
   _renderAlerts(alerts) {
@@ -390,7 +421,8 @@ export class GameHUD {
 
     if (mode === 'tech') {
       const bDef = getBuildingDef(p.factionId, selBuilding.defId);
-      titleEl.textContent = `${bDef.name} — מחקר טכנולוגי`;
+      const bonusPct = Math.round((bDef.researchSpeedBonus ?? 0) * 100);
+      titleEl.textContent = `${bDef.name} — מחקר טכנולוגי${bonusPct > 0 ? ` (+${bonusPct}% מהירות)` : ''}`;
       backBtn.classList.remove('hidden');
 
       for (const t of faction.techTree) {

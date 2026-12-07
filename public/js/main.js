@@ -279,6 +279,26 @@ document.getElementById('btn-edge-pan').addEventListener('click', () => {
   document.getElementById('btn-edge-pan').textContent = `תזוזת קצוות: ${rtsRenderer.edgePanEnabled ? 'פעיל' : 'כבוי'}`;
 });
 
+document.getElementById('btn-quick-tech').addEventListener('click', () => {
+  if (!inMatch || !latestSnapshot) return;
+  sound.click();
+  const labs = latestSnapshot.buildings.filter((b) => b.playerId === localPlayerId && b.completed && b.category === 'tech');
+  if (labs.length > 0) {
+    const targetLab = labs.find((b) => !b.researchQueue) || labs[0];
+    selectedIds.clear();
+    selectedIds.add(targetLab.id);
+    pendingBuildDef = null;
+    pendingAbilityIdx = null;
+    hud.activeCategory = null;
+    hud._lastCmdKey = '';
+    hud._lastInspectorKey = '';
+  } else {
+    selectedIds.clear();
+    hud.activeCategory = 'tech';
+    hud._lastCmdKey = '';
+  }
+});
+
 // Unified command dispatch (Skirmish local or WebSocket PvP)
 function sendCommand(cmd) {
   if (!inMatch) return;

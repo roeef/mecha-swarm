@@ -530,6 +530,17 @@ html, body {
   font-weight: 600;
 }
 .hud-btn.danger { background: #7f1d1d; border-color: #ef4444; }
+.hud-btn.tech-btn {
+  background: rgba(14, 116, 144, 0.35);
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #bae6fd;
+}
+.hud-btn.tech-btn.ready {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.45), rgba(168, 85, 247, 0.45));
+  border-color: #38bdf8;
+  color: #fff;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.45);
+}
 
 .base-warning {
   position: fixed;
