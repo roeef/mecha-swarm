@@ -492,11 +492,11 @@ html, body {
 .res-pill {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   background: rgba(8, 13, 22, 0.85);
   border: 1px solid rgba(148, 163, 184, 0.2);
   border-radius: 6px;
-  padding: 4px 10px;
+  padding: 4px 8px;
 }
 .res-icon { font-size: 15px; }
 .res-pill.metal .res-icon { color: var(--metal); }
@@ -703,23 +703,28 @@ html, body {
 .command-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 5px;
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 6px;
   flex: 1;
   overflow-y: auto;
+  padding-left: 2px;
 }
 
 .cmd-btn {
   background: rgba(15, 23, 42, 0.92);
   border: 1px solid rgba(148, 163, 184, 0.25);
   border-radius: 6px;
-  padding: 6px;
+  padding: 6px 7px;
   color: var(--text);
   text-align: right;
   cursor: pointer;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  min-height: 56px;
+  gap: 2px;
+  min-height: 62px;
+  overflow: hidden;
 }
 .cmd-btn:hover:not(.disabled) {
   border-color: var(--accent);
@@ -732,8 +737,11 @@ html, body {
 .cmd-btn .cb-top {
   display: flex;
   justify-content: space-between;
+  align-items: flex-start;
+  gap: 6px;
   font-weight: 700;
   font-size: 11px;
+  line-height: 1.25;
 }
 .cmd-btn .cb-sub {
   font-size: 10px;
