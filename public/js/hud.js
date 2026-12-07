@@ -3,6 +3,15 @@ import { BUILDING_CATEGORIES, CATEGORY_BY_ID, MAP_SIZE, HALF_MAP, FOG_GRID } fro
 import { FACTIONS_BY_ID, getBuildingDef, getUnitDef } from '../shared/factions.js';
 import { createUnitMesh, createBuildingMesh } from './models.js';
 
+const ROLE_LABELS = {
+  harvester: 'איסוף משאבים',
+  combat: 'לוחם',
+  antiair: 'נ"מ וגילוי',
+  siege: 'מצור',
+  specialist: 'מומחה',
+  apex: 'יחידת על'
+};
+
 export class FactionPreview3D {
   constructor(canvas) {
     this.canvas = canvas;
@@ -71,8 +80,8 @@ export class GameHUD {
     this.minimap = document.getElementById('minimap-canvas');
     this.mctx = this.minimap.getContext('2d');
 
-    this.activeCategory = null; // null = 9 categories overview, string = 3 variants inside category
-    this.contextMode = 'build'; // 'build' | 'production' | 'tech'
+    this.activeCategory = null;
+    this.contextMode = 'build';
 
     this._lastInspectorKey = '';
     this._lastCmdKey = '';
@@ -98,10 +107,9 @@ export class GameHUD {
     const p = snapshot.player;
     const faction = FACTIONS_BY_ID[p.factionId];
 
-    // Top bar
     document.getElementById('hud-faction-emblem').textContent = faction.emblem;
     document.getElementById('hud-faction-name').textContent = faction.name;
-    document.getElementById('hud-tech-tier').textContent = `Tier ${p.unlockedTier} Tech`;
+    document.getElementById('hud-tech-tier').textContent = `דרגת טכנולוגיה ${p.unlockedTier}`;
 
     document.getElementById('res-metal').textContent = `${Math.floor(p.resources.metal)} / ${p.storageMax.metal}`;
     document.getElementById('res-energy').textContent = `${Math.floor(p.resources.energy)} / ${p.storageMax.energy}`;
@@ -148,7 +156,6 @@ export class GameHUD {
     ctx.fillStyle = '#070b13';
     ctx.fillRect(0, 0, size, size);
 
-    // Obstacles
     ctx.fillStyle = '#263244';
     for (const obs of mapData.obstacles) {
       ctx.beginPath();
@@ -156,20 +163,17 @@ export class GameHUD {
       ctx.fill();
     }
 
-    // Resource nodes
     for (const r of snapshot.resources) {
       ctx.fillStyle = r.type === 'metal' ? '#d99b43' : r.type === 'energy' ? '#38d9f5' : '#e056fd';
       ctx.fillRect(toPx(r.x) - 2, toPx(r.z) - 2, 4, 4);
     }
 
-    // Buildings
     for (const b of snapshot.buildings) {
       ctx.fillStyle = b.playerId === snapshot.playerId ? '#38bdf8' : '#ef4444';
       const s = b.category === 'base' ? 6 : 4;
       ctx.fillRect(toPx(b.x) - s / 2, toPx(b.z) - s / 2, s, s);
     }
 
-    // Units
     for (const u of snapshot.units) {
       ctx.fillStyle = u.playerId === snapshot.playerId ? '#86efac' : '#fb7185';
       ctx.beginPath();
@@ -177,7 +181,6 @@ export class GameHUD {
       ctx.fill();
     }
 
-    // Fog overlay
     const cellPx = size / FOG_GRID;
     for (let z = 0; z < FOG_GRID; z++) {
       for (let x = 0; x < FOG_GRID; x++) {
@@ -192,7 +195,6 @@ export class GameHUD {
       }
     }
 
-    // Camera viewport rectangle
     if (camTarget) {
       ctx.strokeStyle = '#f8fafc';
       ctx.lineWidth = 1.2;
@@ -215,8 +217,8 @@ export class GameHUD {
       const btn = document.createElement('button');
       btn.className = `ability-btn${unlocked ? '' : ' locked'}${this.cb.getPendingAbility() === idx ? ' active' : ''}`;
       btn.innerHTML = `
-        <div class="ab-name">[T${idx + 1}] ${ab.name} ${cd > 0 ? `(${cd}s)` : ''}</div>
-        <div class="ab-sub">${unlocked ? `Cost: ${ab.cost.metal}M ${ab.cost.energy}E ${ab.cost.crystal}C` : `Build Tier ${idx + 1} Ability Spire`}</div>
+        <div class="ab-name">[דרגה ${idx + 1}] ${ab.name} ${cd > 0 ? `(${cd} שנ')` : ''}</div>
+        <div class="ab-sub">${unlocked ? `עלות: ${ab.cost.metal}M ${ab.cost.energy}E ${ab.cost.crystal}C` : `בנה מבנה יכולת דרגה ${idx + 1}`}</div>
       `;
       btn.title = ab.desc;
       if (unlocked && cd <= 0) {
@@ -239,7 +241,7 @@ export class GameHUD {
     this._lastInspectorKey = key;
 
     if (selUnits.length === 0 && selBuildings.length === 0) {
-      container.innerHTML = `<div class="empty-inspector">Select units or structures. Left-drag to box-select. Right-click to move, attack, gather, or garrison bunkers.</div>`;
+      container.innerHTML = `<div class="empty-inspector">בחר יחידות או מבנים. גרור לחיצה שמאלית לבחירה מלבנית. לחץ ימני לתנועה, תקיפה, איסוף או איוש בונקר.</div>`;
       return;
     }
 
@@ -249,25 +251,25 @@ export class GameHUD {
       const isMine = b.playerId === snapshot.playerId;
       let extraHtml = '';
       if (!b.completed) {
-        extraHtml += `<div class="insp-stats">Under construction: ${Math.round(b.buildProgress * 100)}%</div>`;
+        extraHtml += `<div class="insp-stats">בבנייה: ${Math.round(b.buildProgress * 100)}%</div>`;
       }
       if (def.bunkerSlots > 0) {
-        extraHtml += `<div class="insp-stats">Garrison: ${b.garrisonIds.length} / ${def.bunkerSlots} units</div>`;
+        extraHtml += `<div class="insp-stats">מאיישים בבונקר: ${b.garrisonIds.length} / ${def.bunkerSlots} יחידות</div>`;
         if (isMine && b.garrisonIds.length > 0) {
-          extraHtml += `<div class="insp-actions"><button id="btn-unload-bunker" class="cmd-back">Unload All Units</button></div>`;
+          extraHtml += `<div class="insp-actions"><button id="btn-unload-bunker" class="cmd-back">פרוק את כל היחידות</button></div>`;
         }
       }
       if (b.queue.length > 0) {
-        extraHtml += `<div class="insp-stats">Training Queue (${b.queue.length}): ${b.queue.map((q) => `${getUnitDef(b.factionId, q.unitDefId)?.name} (${Math.ceil(q.remaining)}s)`).join(' • ')}</div>`;
+        extraHtml += `<div class="insp-stats">תור ייצור (${b.queue.length}): ${b.queue.map((q) => `${getUnitDef(b.factionId, q.unitDefId)?.name} (${Math.ceil(q.remaining)} שנ')`).join(' • ')}</div>`;
       }
       if (b.researchQueue) {
-        extraHtml += `<div class="insp-stats">Researching: ${b.researchQueue.techId} (${Math.ceil(b.researchQueue.remaining)}s)</div>`;
+        extraHtml += `<div class="insp-stats">חוקר כעת: ${b.researchQueue.techId} (${Math.ceil(b.researchQueue.remaining)} שנ')</div>`;
       }
 
       container.innerHTML = `
         <div class="insp-head">
-          <span class="insp-title">${def.name} (Tier ${def.tier})</span>
-          <span>HP ${Math.ceil(b.hp)}/${b.hpMax}${b.shieldMax ? ` • Shield ${Math.ceil(b.shield)}/${b.shieldMax}` : ''}</span>
+          <span class="insp-title">${def.name} (דרגה ${def.tier})</span>
+          <span>חיים ${Math.ceil(b.hp)}/${b.hpMax}${b.shieldMax ? ` • מגן ${Math.ceil(b.shield)}/${b.shieldMax}` : ''}</span>
         </div>
         <div class="insp-stats">${def.desc}</div>
         ${extraHtml}
@@ -283,22 +285,22 @@ export class GameHUD {
       const isMine = u.playerId === snapshot.playerId;
       let actions = '';
       if (isMine) {
-        if (u.canBurrow) actions += `<button id="btn-u-burrow" class="cmd-back">${u.burrowed ? 'Unburrow (B)' : 'Burrow (B)'}</button>`;
-        if (u.canCloak) actions += `<button id="btn-u-cloak" class="cmd-back">${u.cloaked ? 'Decloak (C)' : 'Cloak (C)'}</button>`;
-        if (u.canScavenge) actions += `<button id="btn-u-scav" class="cmd-back">Scavenge Wrecks</button>`;
-        if (u.canHijack) actions += `<button id="btn-u-hijack" class="cmd-back">Hijack Mode (H)</button>`;
+        if (u.canBurrow) actions += `<button id="btn-u-burrow" class="cmd-back">${u.burrowed ? 'צא מהקרקע (B)' : 'התחפר (B)'}</button>`;
+        if (u.canCloak) actions += `<button id="btn-u-cloak" class="cmd-back">${u.cloaked ? 'בטל הסוואה (C)' : 'הסוואה (C)'}</button>`;
+        if (u.canScavenge) actions += `<button id="btn-u-scav" class="cmd-back">מחזר שרידים</button>`;
+        if (u.canHijack) actions += `<button id="btn-u-hijack" class="cmd-back">מצב השתלטות (H)</button>`;
       }
       container.innerHTML = `
         <div class="insp-head">
           <span class="insp-title">${def.name}</span>
-          <span>HP ${Math.ceil(u.hp)}/${u.hpMax}${u.shieldMax ? ` • Shield ${Math.ceil(u.shield)}` : ''}</span>
+          <span>חיים ${Math.ceil(u.hp)}/${u.hpMax}${u.shieldMax ? ` • מגן ${Math.ceil(u.shield)}` : ''}</span>
         </div>
         <div class="insp-stats">
-          <span>DMG: ${def.damage}</span>
-          <span>RNG: ${def.range}</span>
-          <span>ARM: ${u.armor}</span>
-          <span>SPD: ${def.speed}</span>
-          ${u.cargoAmount > 0 ? `<span>Cargo: ${Math.floor(u.cargoAmount)} ${u.cargoType}</span>` : ''}
+          <span>נזק: ${def.damage}</span>
+          <span>טווח: ${def.range}</span>
+          <span>שריון: ${u.armor}</span>
+          <span>מהירות: ${def.speed}</span>
+          ${u.cargoAmount > 0 ? `<span>מטען: ${Math.floor(u.cargoAmount)}</span>` : ''}
         </div>
         <div class="insp-stats">${def.desc}</div>
         <div class="insp-actions">${actions}</div>
@@ -310,11 +312,11 @@ export class GameHUD {
       const canScav = isMine && selUnits.some((u) => u.canScavenge);
       container.innerHTML = `
         <div class="insp-head">
-          <span class="insp-title">${selUnits.length} Units Selected</span>
+          <span class="insp-title">${selUnits.length} יחידות נבחרות</span>
           <div class="insp-actions">
-            ${canBurrow ? `<button id="btn-u-burrow" class="cmd-back">Toggle Burrow (B)</button>` : ''}
-            ${canCloak ? `<button id="btn-u-cloak" class="cmd-back">Toggle Cloak (C)</button>` : ''}
-            ${canScav ? `<button id="btn-u-scav" class="cmd-back">Scavenge</button>` : ''}
+            ${canBurrow ? `<button id="btn-u-burrow" class="cmd-back">התחפר / צא (B)</button>` : ''}
+            ${canCloak ? `<button id="btn-u-cloak" class="cmd-back">הסוואה (C)</button>` : ''}
+            ${canScav ? `<button id="btn-u-scav" class="cmd-back">מחזר שרידים</button>` : ''}
           </div>
         </div>
         <div class="sel-chips">
@@ -360,7 +362,7 @@ export class GameHUD {
 
     if (mode === 'production') {
       const bDef = getBuildingDef(p.factionId, selBuilding.defId);
-      titleEl.textContent = `${bDef.name} — Train Units`;
+      titleEl.textContent = `${bDef.name} — אימון יחידות`;
       backBtn.classList.remove('hidden');
 
       for (const u of faction.units) {
@@ -373,8 +375,8 @@ export class GameHUD {
         const btn = document.createElement('button');
         btn.className = `cmd-btn${disabled ? ' disabled' : ''}`;
         btn.innerHTML = `
-          <div class="cb-top"><span>${u.name}</span><span>T${u.tier}</span></div>
-          <div class="cb-sub">${lockedFactory ? `Need T${u.tier} Factory` : lockedTech ? `Need T${u.techReq} Tech` : u.role.toUpperCase()}</div>
+          <div class="cb-top"><span>${u.name}</span><span>דרגה ${u.tier}</span></div>
+          <div class="cb-sub">${lockedFactory ? `דורש מפעל דרגה ${u.tier}` : lockedTech ? `דורש טכנולוגיה דרגה ${u.techReq}` : (ROLE_LABELS[u.role] ?? u.role)}</div>
           <div class="cb-cost">${u.cost.metal}M ${u.cost.energy}E ${u.cost.crystal}C • ◈${u.controlCost}</div>
         `;
         btn.title = u.desc;
@@ -388,7 +390,7 @@ export class GameHUD {
 
     if (mode === 'tech') {
       const bDef = getBuildingDef(p.factionId, selBuilding.defId);
-      titleEl.textContent = `${bDef.name} — Tech Research`;
+      titleEl.textContent = `${bDef.name} — מחקר טכנולוגי`;
       backBtn.classList.remove('hidden');
 
       for (const t of faction.techTree) {
@@ -401,8 +403,8 @@ export class GameHUD {
         const btn = document.createElement('button');
         btn.className = `cmd-btn${disabled ? ' disabled' : ''}`;
         btn.innerHTML = `
-          <div class="cb-top"><span>${t.name}</span><span>${done ? 'DONE' : `T${t.reqLabTier}`}</span></div>
-          <div class="cb-sub">${done ? 'Researched' : lockedLab ? `Need T${t.reqLabTier} Lab` : t.desc.slice(0, 42)}</div>
+          <div class="cb-top"><span>${t.name}</span><span>${done ? 'נחקר' : `דרגה ${t.reqLabTier}`}</span></div>
+          <div class="cb-sub">${done ? 'המחקר הושלם' : lockedLab ? `דורש מעבדה דרגה ${t.reqLabTier}` : t.desc.slice(0, 42)}</div>
           <div class="cb-cost">${t.cost.metal}M ${t.cost.energy}E ${t.cost.crystal}C</div>
         `;
         btn.title = t.desc;
@@ -416,7 +418,7 @@ export class GameHUD {
 
     if (this.activeCategory) {
       const cat = CATEGORY_BY_ID[this.activeCategory];
-      titleEl.textContent = `${cat.name} (3 Variants)`;
+      titleEl.textContent = `${cat.name} (3 גרסאות)`;
       backBtn.classList.remove('hidden');
 
       const variants = faction.buildingsByCategory[this.activeCategory];
@@ -429,8 +431,8 @@ export class GameHUD {
         const btn = document.createElement('button');
         btn.className = `cmd-btn${disabled ? ' disabled' : ''}`;
         btn.innerHTML = `
-          <div class="cb-top"><span>${b.name}</span><span>T${b.tier}</span></div>
-          <div class="cb-sub">${!p.hasMainBase ? 'Main Base Lost!' : b.techReq > p.unlockedTier ? `Requires Tier ${b.techReq} Tech` : b.desc.slice(0, 45)}</div>
+          <div class="cb-top"><span>${b.name}</span><span>דרגה ${b.tier}</span></div>
+          <div class="cb-sub">${!p.hasMainBase ? 'הבסיס הראשי הושמד!' : b.techReq > p.unlockedTier ? `דורש טכנולוגיה דרגה ${b.techReq}` : b.desc.slice(0, 45)}</div>
           <div class="cb-cost">${b.cost.metal}M ${b.cost.energy}E ${b.cost.crystal}C • ◈${b.controlCost}${b.controlGain ? ` (+${b.controlGain})` : ''}</div>
         `;
         btn.title = b.desc;
@@ -442,15 +444,14 @@ export class GameHUD {
       return;
     }
 
-    // 9 Building Categories Grid
-    titleEl.textContent = p.hasMainBase ? 'Build Menu (9 Categories)' : 'Main Base Destroyed — Build Disabled';
+    titleEl.textContent = p.hasMainBase ? 'תפריט בנייה (9 קטגוריות)' : 'הבסיס הראשי הושמד — הבנייה מושבתת';
     backBtn.classList.add('hidden');
     for (const cat of BUILDING_CATEGORIES) {
       const btn = document.createElement('button');
       btn.className = 'cmd-btn';
       btn.innerHTML = `
         <div class="cb-top"><span>${cat.name}</span><span>[${cat.hotkey}]</span></div>
-        <div class="cb-sub">3 Faction Variants</div>
+        <div class="cb-sub">3 גרסאות לפלג</div>
         <div class="cb-cost">${cat.desc.slice(0, 38)}...</div>
       `;
       btn.title = cat.desc;

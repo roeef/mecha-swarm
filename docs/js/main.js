@@ -103,7 +103,7 @@ function initLobbyUI() {
 
   const randOpt = document.createElement('option');
   randOpt.value = 'random';
-  randOpt.textContent = '🎲 Random Faction';
+  randOpt.textContent = '🎲 פלג אקראי';
   aiSelect.appendChild(randOpt);
 
   for (const f of FACTION_LIST) {
@@ -173,7 +173,7 @@ function selectFaction(factionId) {
     return `
       <div class="cat-card">
         <h5>${cat.name} (3)</h5>
-        ${items.map((b) => `<div class="cat-item"><b>T${b.tier} ${b.name}</b> — ${b.cost.metal}M/${b.cost.energy}E/${b.cost.crystal}C</div>`).join('')}
+        ${items.map((b) => `<div class="cat-item"><b>דרגה ${b.tier} ${b.name}</b> — ${b.cost.metal}M/${b.cost.energy}E/${b.cost.crystal}C</div>`).join('')}
       </div>
     `;
   }).join('');
@@ -182,15 +182,15 @@ function selectFaction(factionId) {
   const uCatEl = document.getElementById('faction-units-catalog');
   uCatEl.innerHTML = `
     <div class="cat-card">
-      <h5>Combat & Harvester Units (7)</h5>
-      ${f.units.map((u) => `<div class="cat-item"><b>T${u.tier} ${u.name}</b> (${u.role}) — HP ${u.hp} • DMG ${u.damage}</div>`).join('')}
+      <h5>יחידות קרב ואיסוף (7)</h5>
+      ${f.units.map((u) => `<div class="cat-item"><b>דרגה ${u.tier} ${u.name}</b> — חיים ${u.hp} • נזק ${u.damage}</div>`).join('')}
     </div>
     <div class="cat-card">
-      <h5>Tactical Abilities (3)</h5>
-      ${f.abilities.map((a) => `<div class="cat-item"><b>T${a.tier} ${a.name}</b> — ${a.desc}</div>`).join('')}
+      <h5>יכולות טקטיות (3)</h5>
+      ${f.abilities.map((a) => `<div class="cat-item"><b>דרגה ${a.tier} ${a.name}</b> — ${a.desc}</div>`).join('')}
     </div>
     <div class="cat-card">
-      <h5>Tech Research Tree (6)</h5>
+      <h5>עץ מחקר טכנולוגי (6)</h5>
       ${f.techTree.map((t) => `<div class="cat-item"><b>${t.name}</b> — ${t.desc}</div>`).join('')}
     </div>
   `;
@@ -266,17 +266,17 @@ document.getElementById('btn-return-lobby').addEventListener('click', exitToLobb
 document.getElementById('btn-pause').addEventListener('click', () => {
   if (matchMode !== 'skirmish') return;
   paused = !paused;
-  document.getElementById('btn-pause').textContent = paused ? '▶ Resume' : '⏸ Pause';
+  document.getElementById('btn-pause').textContent = paused ? '▶ המשך' : '⏸ השהה';
 });
 
 document.getElementById('btn-mute').addEventListener('click', () => {
   sound.setMuted(!sound.muted);
-  document.getElementById('btn-mute').textContent = sound.muted ? '🔇 Muted' : '🔊 Sound';
+  document.getElementById('btn-mute').textContent = sound.muted ? '🔇 מושתק' : '🔊 צליל';
 });
 
 document.getElementById('btn-edge-pan').addEventListener('click', () => {
   rtsRenderer.edgePanEnabled = !rtsRenderer.edgePanEnabled;
-  document.getElementById('btn-edge-pan').textContent = `Edge Pan: ${rtsRenderer.edgePanEnabled ? 'ON' : 'OFF'}`;
+  document.getElementById('btn-edge-pan').textContent = `תזוזת קצוות: ${rtsRenderer.edgePanEnabled ? 'פעיל' : 'כבוי'}`;
 });
 
 // Unified command dispatch (Skirmish local or WebSocket PvP)
@@ -301,7 +301,7 @@ function connectMultiplayer() {
   const isStaticHost = location.hostname.endsWith('github.io');
   if (!customUrl && isStaticHost) {
     const badge = document.getElementById('mp-conn-badge');
-    badge.textContent = 'Static Hosting — Enter PvP Server URL or run locally';
+    badge.textContent = 'אירוח סטטי — הזן כתובת שרת PvP או הרץ מקומית';
     badge.classList.remove('online');
     return;
   }
@@ -311,7 +311,7 @@ function connectMultiplayer() {
 
   ws.onopen = () => {
     const badge = document.getElementById('mp-conn-badge');
-    badge.textContent = 'Connected';
+    badge.textContent = 'מחובר';
     badge.classList.add('online');
     ws.send(JSON.stringify({
       type: 'list_lobbies',
@@ -322,7 +322,7 @@ function connectMultiplayer() {
 
   ws.onclose = () => {
     const badge = document.getElementById('mp-conn-badge');
-    badge.textContent = 'Offline';
+    badge.textContent = 'לא מחובר';
     badge.classList.remove('online');
     document.getElementById('mp-queue-banner').classList.add('hidden');
     document.getElementById('mp-active-lobby').classList.add('hidden');
@@ -370,7 +370,7 @@ function connectMultiplayer() {
 function renderOpenLobbies(lobbies) {
   const listEl = document.getElementById('open-lobbies-list');
   if (lobbies.length === 0) {
-    listEl.innerHTML = `<div class="empty-inspector">No open custom lobbies. Create one or use Quick Matchmaking!</div>`;
+    listEl.innerHTML = `<div class="empty-inspector">אין חדרים פתוחים כרגע. צור חדר חדש או השתמש בחיפוש משחק מהיר!</div>`;
     return;
   }
   listEl.innerHTML = '';
@@ -380,7 +380,7 @@ function renderOpenLobbies(lobbies) {
     const f = FACTIONS_BY_ID[l.hostFaction];
     row.innerHTML = `
       <span><b>${l.code}</b> — ${l.hostName} (${f?.emblem ?? ''} ${f?.name ?? ''})</span>
-      <button class="btn-secondary">Join</button>
+      <button class="btn-secondary">הצטרף</button>
     `;
     row.querySelector('button').onclick = () => {
       connectMultiplayer();
@@ -402,7 +402,7 @@ function renderActiveLobby(lobby) {
   document.getElementById('lobby-players-list').innerHTML = lobby.players
     .map((p) => {
       const f = FACTIONS_BY_ID[p.factionId];
-      return `<div>${p.name} • ${f?.emblem ?? ''} ${f?.name ?? p.factionId} — <b>${p.ready ? 'READY' : 'WAITING'}</b></div>`;
+      return `<div>${p.name} • ${f?.emblem ?? ''} ${f?.name ?? p.factionId} — <b>${p.ready ? 'מוכן' : 'ממתין'}</b></div>`;
     })
     .join('');
   document.getElementById('btn-lobby-start').style.display = lobby.hostId === mpClientId ? 'inline-block' : 'none';
@@ -809,15 +809,15 @@ function gameLoop(now) {
       if (modal.classList.contains('hidden')) {
         modal.classList.remove('hidden');
         const won = latestSnapshot.winner === localPlayerId;
-        document.getElementById('end-title').textContent = won ? 'VICTORY' : 'DEFEAT';
+        document.getElementById('end-title').textContent = won ? 'ניצחון!' : 'תבוסה';
         document.getElementById('end-title').style.color = won ? '#22c55e' : '#ef4444';
         document.getElementById('end-reason').textContent = latestSnapshot.winReason;
         const mins = Math.floor(latestSnapshot.time / 60);
         const secs = Math.floor(latestSnapshot.time % 60);
         document.getElementById('end-stats').innerHTML = `
-          <div>Match Duration: <b>${mins}m ${secs}s</b></div>
-          <div>Faction: <b>${FACTIONS_BY_ID[latestSnapshot.player.factionId].name}</b></div>
-          <div>Final Control Used: <b>${latestSnapshot.player.controlUsed} / ${latestSnapshot.player.controlMax}</b></div>
+          <div>משך הקרב: <b>${mins} דק' ${secs} שנ'</b></div>
+          <div>פלג: <b>${FACTIONS_BY_ID[latestSnapshot.player.factionId].name}</b></div>
+          <div>שליטה סופית: <b>${latestSnapshot.player.controlUsed} / ${latestSnapshot.player.controlMax}</b></div>
         `;
       }
     }

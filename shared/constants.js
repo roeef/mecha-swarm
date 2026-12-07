@@ -8,7 +8,7 @@ export const RESOURCE_INFO = {
     color: '#d99b43',
     hex: 0xd99b43,
     icon: '⚙',
-    desc: 'Primary structural metal for standard frames, armor, and basic structures.'
+    desc: 'מתכת מבנית עיקרית לשלדות בסיסיות, שריון ומבנים רגילים.'
   },
   energy: {
     id: 'energy',
@@ -17,7 +17,7 @@ export const RESOURCE_INFO = {
     color: '#38d9f5',
     hex: 0x38d9f5,
     icon: '⚡',
-    desc: 'High-output energy for advanced weapons, shields, thrusters, and abilities.'
+    desc: 'אנרגיה בעוצמה גבוהה לנשק מתקדם, מגנים, מנועי תעופה ויכולות.'
   },
   crystal: {
     id: 'crystal',
@@ -26,73 +26,73 @@ export const RESOURCE_INFO = {
     color: '#e056fd',
     hex: 0xe056fd,
     icon: '❖',
-    desc: 'Rare computational mineral for tech research, stealth, hijacking, and elite units.'
+    desc: 'מינרל נדיר למחקר טכנולוגי, הסוואה, השתלטות ויחידות עילית.'
   }
 };
 
 export const BUILDING_CATEGORIES = [
   {
     id: 'base',
-    name: 'Main Base',
-    short: 'Base',
+    name: 'בסיס ראשי',
+    short: 'בסיס',
     hotkey: '1',
-    desc: 'Central command hub. Required for construction; losing all Main Bases disables building and triggers defeat.'
+    desc: 'מרכז הפיקוד הראשי. נדרש לבנייה; אובדן כל הבסיסים משבית בנייה ומפעיל ספירה לתבוסה.'
   },
   {
     id: 'offense',
-    name: 'Offense',
-    short: 'Offense',
+    name: 'התקפה',
+    short: 'התקפה',
     hotkey: '2',
-    desc: 'Automated turrets, artillery spires, traps, and area-denial hazards.'
+    desc: 'צריחים אוטומטיים, ארטילריה, מלכודות והגנות אוויריות.'
   },
   {
     id: 'production',
-    name: 'Production',
-    short: 'Factory',
+    name: 'ייצור יחידות',
+    short: 'ייצור',
     hotkey: '3',
-    desc: 'Manufacturing bays for harvesters, frontline swarms, heavy siege, and elite units.'
+    desc: 'מפעלים לייצור יחידות איסוף, לוחמים, כלי מצור ויחידות עילית.'
   },
   {
     id: 'tech',
-    name: 'Tech Research',
-    short: 'Tech',
+    name: 'מחקר טכנולוגי',
+    short: 'מחקר',
     hotkey: '4',
-    desc: 'Research labs that unlock Tier 2 & Tier 3 buildings, elite units, and combat upgrades.'
+    desc: 'מעבדות הפותחות מבנים ויחידות מדרגות 2 ו-3 ושדרוגי קרב.'
   },
   {
     id: 'control',
-    name: 'Control',
-    short: 'Control',
+    name: 'שליטה',
+    short: 'שליטה',
     hotkey: '5',
-    desc: 'Command relays expanding maximum Control Points for both army and structures.'
+    desc: 'ממסרי פיקוד המגדילים את תקרת נקודות השליטה לצבא ולמבנים.'
   },
   {
     id: 'storage',
-    name: 'Storage',
-    short: 'Storage',
+    name: 'אחסון',
+    short: 'אחסון',
     hotkey: '6',
-    desc: 'Resource depots raising maximum Scrap Alloy, Volt-Plasma, and Bio-Quartz caps.'
+    desc: 'מחסני משאבים המגדילים את הקיבולת של Scrap Alloy, Volt-Plasma ו-Bio-Quartz.'
   },
   {
     id: 'defense',
-    name: 'Defense',
-    short: 'Defense',
+    name: 'הגנה',
+    short: 'הגנה',
     hotkey: '7',
-    desc: 'Reinforced barriers, garrisonable bunkers for safe firing, and shield bastions.'
+    desc: 'חומות מבוצרות, בונקרים לאיוש בטוח של יחידות ומעוזי מגן.'
   },
   {
     id: 'support',
-    name: 'Healing & Buffs',
-    short: 'Support',
+    name: 'ריפוי וחיזוקים',
+    short: 'תמיכה',
     hotkey: '8',
-    desc: 'Repair bays, shield chargers, and combat overdrive pylons.'
+    desc: 'עמדות תיקון, טעינת מגנים ומשדרי האצת קרב ליחידות סמוכות.'
   },
   {
     id: 'ability',
-    name: 'Abilities',
-    short: 'Ability',
+    name: 'יכולות טקטיות',
+    short: 'יכולות',
     hotkey: '9',
-    desc: 'Tactical command structures unlocking active faction powers on cooldown.'
+    desc: 'מבני פיקוד הפותחים יכולות טקטיות אקטיביות בזמן טעינה.'
   }
 ];
 
@@ -103,7 +103,7 @@ export const CATEGORY_BY_ID = Object.fromEntries(
 export const DIFFICULTIES = {
   easy: {
     id: 'easy',
-    name: 'Easy',
+    name: 'קל',
     decisionInterval: 2.2,
     targetHarvesters: 5,
     attackWaveSize: 5,
@@ -113,7 +113,7 @@ export const DIFFICULTIES = {
   },
   normal: {
     id: 'normal',
-    name: 'Normal',
+    name: 'רגיל',
     decisionInterval: 1.3,
     targetHarvesters: 7,
     attackWaveSize: 8,
@@ -123,7 +123,7 @@ export const DIFFICULTIES = {
   },
   hard: {
     id: 'hard',
-    name: 'Hard',
+    name: 'קשה',
     decisionInterval: 0.75,
     targetHarvesters: 9,
     attackWaveSize: 11,
@@ -133,7 +133,7 @@ export const DIFFICULTIES = {
   },
   brutal: {
     id: 'brutal',
-    name: 'Brutal',
+    name: 'אכזרי',
     decisionInterval: 0.45,
     targetHarvesters: 11,
     attackWaveSize: 14,

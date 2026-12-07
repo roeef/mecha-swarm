@@ -298,7 +298,7 @@ export class GameEngine {
       p.hasMainBase = hasCompletedBase || hasAnyBase;
       if (prevBase && !p.hasMainBase) {
         p.mainBaseLostTimer = MAIN_BASE_LOST_COUNTDOWN;
-        this._pushAlert(p.id, 'CRITICAL: Main Base destroyed! Construction disabled (-30% combat power).', 'danger');
+        this._pushAlert(p.id, 'קריטי: הבסיס הראשי הושמד! הבנייה מושבתת (-30% עוצמת קרב).', 'danger');
       } else if (!prevBase && p.hasMainBase) {
         p.mainBaseLostTimer = MAIN_BASE_LOST_COUNTDOWN;
       }
@@ -308,51 +308,51 @@ export class GameEngine {
   _canPlaceBuilding(playerId, def, x, z) {
     const p = this.players[playerId];
     if (!p.hasMainBase) {
-      return { ok: false, error: 'Main Base destroyed: construction disabled.' };
+      return { ok: false, error: 'הבסיס הראשי הושמד: הבנייה מושבתת.' };
     }
     if (def.techReq > p.unlockedTier) {
-      return { ok: false, error: `Requires Tier ${def.techReq} Tech Research.` };
+      return { ok: false, error: `נדרש מחקר טכנולוגי דרגה ${def.techReq}.` };
     }
     if (p.controlUsed + def.controlCost > p.controlMax) {
-      return { ok: false, error: 'Insufficient Control Points. Build a Control structure.' };
+      return { ok: false, error: 'אין מספיק נקודות שליטה. בנה מבנה שליטה (Control).' };
     }
     if (!this.canAfford(p, def.cost)) {
-      return { ok: false, error: 'Insufficient resources.' };
+      return { ok: false, error: 'אין מספיק משאבים.' };
     }
     const lim = HALF_MAP - def.radius - 2;
     if (Math.abs(x) > lim || Math.abs(z) > lim) {
-      return { ok: false, error: 'Location is outside battlefield bounds.' };
+      return { ok: false, error: 'המיקום מחוץ לגבולות שדה הקרב.' };
     }
     if (isPointInObstacle(this.map, x, z, def.radius + 0.6)) {
-      return { ok: false, error: 'Blocked by terrain ridge.' };
+      return { ok: false, error: 'האזור חסום על ידי סלעי קניון.' };
     }
     for (const b of this.buildings) {
       const dist = Math.hypot(b.x - x, b.z - z);
       if (dist < b.radius + def.radius + 1.0) {
-        return { ok: false, error: 'Too close to another building.' };
+        return { ok: false, error: 'קרוב מדי למבנה קיים.' };
       }
     }
     for (const r of this.map.resources) {
       if (r.amount <= 0) continue;
       const dist = Math.hypot(r.x - x, r.z - z);
       if (dist < r.radius + def.radius + 1.2) {
-        return { ok: false, error: 'Cannot build directly on resource nodes.' };
+        return { ok: false, error: 'לא ניתן לבנות ישירות על מרבצי משאבים.' };
       }
     }
     return { ok: true };
   }
 
   issueCommand(playerId, cmd) {
-    if (this.winner !== null) return { ok: false, error: 'Match already ended.' };
+    if (this.winner !== null) return { ok: false, error: 'המשחק כבר הסתיים.' };
     const p = this.players[playerId];
     if (!p || !cmd || typeof cmd.type !== 'string') {
-      return { ok: false, error: 'Invalid command.' };
+      return { ok: false, error: 'פקודה לא תקינה.' };
     }
 
     switch (cmd.type) {
       case 'build': {
         const def = getBuildingDef(p.factionId, cmd.buildingDefId);
-        if (!def) return { ok: false, error: 'Unknown building type.' };
+        if (!def) return { ok: false, error: 'סוג מבנה לא מוכר.' };
         const check = this._canPlaceBuilding(playerId, def, cmd.x, cmd.z);
         if (!check.ok) return check;
         this.spendResources(p, def.cost);
@@ -365,25 +365,25 @@ export class GameEngine {
       case 'train': {
         const b = this.buildings.find((x) => x.id === cmd.buildingId && x.playerId === playerId);
         if (!b || !b.completed || b.category !== 'production') {
-          return { ok: false, error: 'Valid completed Factory required.' };
+          return { ok: false, error: 'נדרש מפעל ייצור שהושלם.' };
         }
         const bDef = getBuildingDef(p.factionId, b.defId);
         const uDef = getUnitDef(p.factionId, cmd.unitDefId);
-        if (!uDef) return { ok: false, error: 'Unknown unit.' };
+        if (!uDef) return { ok: false, error: 'יחידה לא מוכרת.' };
         if (uDef.tier > bDef.producesTierMax) {
-          return { ok: false, error: `Requires Tier ${uDef.tier} Production Factory.` };
+          return { ok: false, error: `נדרש מפעל ייצור דרגה ${uDef.tier}.` };
         }
         if (uDef.techReq > p.unlockedTier) {
-          return { ok: false, error: `Requires Tier ${uDef.techReq} Tech Research.` };
+          return { ok: false, error: `נדרש מחקר טכנולוגי דרגה ${uDef.techReq}.` };
         }
         if (b.queue.length >= 6) {
-          return { ok: false, error: 'Production queue is full.' };
+          return { ok: false, error: 'תור הייצור מלא.' };
         }
         if (p.controlUsed + uDef.controlCost > p.controlMax) {
-          return { ok: false, error: 'Control cap reached. Build a Control structure.' };
+          return { ok: false, error: 'הגעת לתקרת השליטה. בנה מבנה שליטה (Control).' };
         }
         if (!this.canAfford(p, uDef.cost)) {
-          return { ok: false, error: 'Insufficient resources.' };
+          return { ok: false, error: 'אין מספיק משאבים.' };
         }
         this.spendResources(p, uDef.cost);
         b.queue.push({ unitDefId: uDef.id, remaining: uDef.buildTime, total: uDef.buildTime });
@@ -406,26 +406,25 @@ export class GameEngine {
       case 'research': {
         const b = this.buildings.find((x) => x.id === cmd.buildingId && x.playerId === playerId);
         if (!b || !b.completed || b.category !== 'tech') {
-          return { ok: false, error: 'Completed Tech Research building required.' };
+          return { ok: false, error: 'נדרשת מעבדת מחקר שהושלמה.' };
         }
         if (b.researchQueue) {
-          return { ok: false, error: 'Lab is already researching.' };
+          return { ok: false, error: 'המעבדה כבר בעיצומו של מחקר.' };
         }
         const tech = getTechDef(p.factionId, cmd.techId);
-        if (!tech) return { ok: false, error: 'Unknown research.' };
-        if (p.researchedTechs[tech.id]) return { ok: false, error: 'Already researched.' };
-        // Ensure no other lab is researching the exact same tech
+        if (!tech) return { ok: false, error: 'מחקר לא מוכר.' };
+        if (p.researchedTechs[tech.id]) return { ok: false, error: 'כבר נחקר.' };
         const duplicate = this.buildings.some((other) => other.playerId === playerId && other.researchQueue?.techId === tech.id);
-        if (duplicate) return { ok: false, error: 'Already researching in another lab.' };
+        if (duplicate) return { ok: false, error: 'כבר נחקר במעבדה אחרת.' };
 
         if (b.tier < tech.reqLabTier) {
-          return { ok: false, error: `Requires Tier ${tech.reqLabTier} Tech Research building.` };
+          return { ok: false, error: `נדרשת מעבדת מחקר דרגה ${tech.reqLabTier}.` };
         }
         if (tech.tier > p.unlockedTier) {
-          return { ok: false, error: `Requires Tier ${tech.tier} unlock first.` };
+          return { ok: false, error: `נדרשת פתיחת דרגה ${tech.tier} תחילה.` };
         }
         if (!this.canAfford(p, tech.cost)) {
-          return { ok: false, error: 'Insufficient resources.' };
+          return { ok: false, error: 'אין מספיק משאבים.' };
         }
         this.spendResources(p, tech.cost);
         b.researchQueue = { techId: tech.id, remaining: tech.time, total: tech.time };
@@ -471,7 +470,7 @@ export class GameEngine {
 
       case 'gather': {
         const res = this.map.resources.find((r) => r.id === cmd.resourceId && r.amount > 0);
-        if (!res) return { ok: false, error: 'Resource depleted.' };
+        if (!res) return { ok: false, error: 'מרבץ המשאבים אזל.' };
         const ids = new Set(cmd.unitIds ?? []);
         for (const u of this.units) {
           if (u.playerId !== playerId || !ids.has(u.id) || u.role !== 'harvester') continue;
@@ -484,9 +483,9 @@ export class GameEngine {
 
       case 'garrison': {
         const bunker = this.buildings.find((b) => b.id === cmd.bunkerId && b.playerId === playerId && b.completed);
-        if (!bunker) return { ok: false, error: 'Invalid bunker.' };
+        if (!bunker) return { ok: false, error: 'בונקר לא תקין.' };
         const bDef = getBuildingDef(p.factionId, bunker.defId);
-        if (!bDef || !bDef.bunkerSlots) return { ok: false, error: 'Building cannot garrison units.' };
+        if (!bDef || !bDef.bunkerSlots) return { ok: false, error: 'מבנה זה אינו יכול לאייש יחידות.' };
         const ids = new Set(cmd.unitIds ?? []);
         for (const u of this.units) {
           if (u.playerId !== playerId || !ids.has(u.id)) continue;
@@ -525,7 +524,7 @@ export class GameEngine {
 
       case 'hijack': {
         const target = this.units.find((u) => u.id === cmd.targetId && u.playerId !== playerId && !u.garrisonedIn);
-        if (!target || target.role === 'harvester') return { ok: false, error: 'Invalid hijack target.' };
+        if (!target || target.role === 'harvester') return { ok: false, error: 'מטרה לא תקינה להשתלטות.' };
         const ids = new Set(cmd.unitIds ?? []);
         for (const u of this.units) {
           if (u.playerId !== playerId || !ids.has(u.id) || !u.canHijack) continue;
@@ -624,15 +623,15 @@ export class GameEngine {
     const p = this.players[playerId];
     const faction = FACTIONS_BY_ID[p.factionId];
     const ab = faction.abilities[index];
-    if (!ab) return { ok: false, error: 'Invalid ability.' };
+    if (!ab) return { ok: false, error: 'יכולת לא תקינה.' };
     if (!p.unlockedAbilities[index]) {
-      return { ok: false, error: `Build Tier ${index + 1} Ability building first.` };
+      return { ok: false, error: `בנה מבנה יכולת טקטית מדרגה ${index + 1} תחילה.` };
     }
     if (p.abilityCooldowns[index] > 0) {
-      return { ok: false, error: 'Ability is on cooldown.' };
+      return { ok: false, error: 'היכולת עדיין בטעינה.' };
     }
     if (!this.canAfford(p, ab.cost)) {
-      return { ok: false, error: 'Insufficient resources for ability.' };
+      return { ok: false, error: 'אין מספיק משאבים להפעלת היכולת.' };
     }
     this.spendResources(p, ab.cost);
     p.abilityCooldowns[index] = ab.cooldown;
@@ -929,7 +928,7 @@ export class GameEngine {
         p.mainBaseLostTimer -= dt;
         if (p.mainBaseLostTimer <= 0) {
           this.winner = p.id === 0 ? 1 : 0;
-          this.winReason = `${p.name}'s Main Base collapsed — command network offline.`;
+          this.winReason = `הבסיס הראשי של ${p.name} קרס — רשת הפיקוד נותקה.`;
           return;
         }
       }
@@ -1072,10 +1071,10 @@ export class GameEngine {
     player.researchedTechs[tech.id] = true;
     if (tech.effect === 'unlock_t2') {
       player.unlockedTier = Math.max(player.unlockedTier, 2);
-      this._pushAlert(player.id, 'Tier II Architecture & Units unlocked across all 9 categories!', 'success');
+      this._pushAlert(player.id, 'מבנים ויחידות מדרגה 2 נפתחו בכל 9 הקטגוריות!', 'success');
     } else if (tech.effect === 'unlock_t3') {
       player.unlockedTier = Math.max(player.unlockedTier, 3);
-      this._pushAlert(player.id, 'Tier III Apex Core & Super-Abilities unlocked!', 'success');
+      this._pushAlert(player.id, 'טכנולוגיית עילית מדרגה 3 ויכולות-על נפתחו!', 'success');
     } else if (tech.effect === 'weapons') {
       player.techBonuses.damageMult += tech.bonus;
     } else if (tech.effect === 'armor') {
@@ -1424,7 +1423,7 @@ export class GameEngine {
     const targetDef = getUnitDef(target.factionId, target.defId);
     const costCtrl = targetDef?.controlCost ?? 1;
     if (p.controlUsed + costCtrl > p.controlMax) {
-      this._pushAlert(p.id, 'Cannot hijack: Control cap reached!', 'warn');
+      this._pushAlert(p.id, 'לא ניתן להשתלט: הגעת לתקרת השליטה!', 'warn');
       u.state = 'idle';
       return;
     }
@@ -1674,7 +1673,7 @@ export class GameEngine {
       const countU = this.units.filter((u) => u.playerId === p.id).length;
       if (countB === 0 && countU === 0) {
         this.winner = p.id === 0 ? 1 : 0;
-        this.winReason = `${p.name}'s swarm was completely annihilated.`;
+        this.winReason = `הנחיל של ${p.name} הושמד לחלוטין.`;
         return;
       }
     }
