@@ -1,0 +1,828 @@
+import { BUILDING_CATEGORIES, DIFFICULTIES, MAP_SIZE, HALF_MAP, SIM_DT } from '../shared/constants.js';
+import { FACTION_LIST, FACTIONS_BY_ID, getBuildingDef } from '../shared/factions.js';
+import { GameEngine } from '../shared/engine.js';
+import { AIController } from '../shared/ai.js';
+import { RTSRenderer } from './renderer.js';
+import { FactionPreview3D, GameHUD } from './hud.js';
+import { sound } from './audio.js';
+
+// App state
+let selectedFactionId = 'swarmers';
+let matchMode = 'skirmish'; // 'skirmish' | 'multiplayer'
+let inMatch = false;
+let paused = false;
+
+// Local PvE state
+let engine = null;
+let aiBot = null;
+let localPlayerId = 0;
+let latestSnapshot = null;
+let currentMap = null;
+
+// Online PvP WebSocket state
+let ws = null;
+let mpClientId = null;
+let currentLobby = null;
+
+// RTS Selection & Command state
+const selectedIds = new Set();
+const controlGroups = new Map(); // '1'..'9' -> Set<string>
+let pendingBuildDef = null;
+let pendingAbilityIdx = null;
+let pendingHijackMode = false;
+let isDraggingBox = false;
+let dragStart = { x: 0, y: 0 };
+let lastClickTime = 0;
+let lastClickUnitDef = null;
+
+// Renderers & HUD
+const preview3D = new FactionPreview3D(document.getElementById('preview-canvas'));
+const rtsRenderer = new RTSRenderer(
+  document.getElementById('game-canvas'),
+  document.getElementById('overlay-canvas')
+);
+const hud = new GameHUD({
+  onSelectBuild(bDef) {
+    sound.click();
+    pendingBuildDef = bDef;
+    pendingAbilityIdx = null;
+    pendingHijackMode = false;
+  },
+  onTrainUnit(buildingId, unitDefId) {
+    sound.click();
+    sendCommand({ type: 'train', buildingId, unitDefId });
+  },
+  onResearch(buildingId, techId) {
+    sound.click();
+    sendCommand({ type: 'research', buildingId, techId });
+  },
+  onUnloadBunker(bunkerId) {
+    sound.order();
+    sendCommand({ type: 'unloadBunker', bunkerId });
+  },
+  onToggleBurrow() {
+    sound.order();
+    sendCommand({ type: 'toggleBurrow', unitIds: Array.from(selectedIds) });
+  },
+  onToggleCloak() {
+    sound.order();
+    sendCommand({ type: 'toggleCloak', unitIds: Array.from(selectedIds) });
+  },
+  onScavenge() {
+    sound.order();
+    sendCommand({ type: 'scavenge', unitIds: Array.from(selectedIds) });
+  },
+  onHijackMode() {
+    sound.click();
+    pendingHijackMode = true;
+    pendingBuildDef = null;
+    pendingAbilityIdx = null;
+  },
+  onSelectAbility(idx) {
+    sound.click();
+    const f = FACTIONS_BY_ID[latestSnapshot.player.factionId];
+    const ab = f.abilities[idx];
+    if (ab.targeting === 'instant') {
+      sendCommand({ type: 'ability', abilityIndex: idx, x: 0, z: 0 });
+      sound.ability();
+    } else {
+      pendingAbilityIdx = pendingAbilityIdx === idx ? null : idx;
+      pendingBuildDef = null;
+      pendingHijackMode = false;
+    }
+  },
+  getPendingAbility() {
+    return pendingAbilityIdx;
+  }
+});
+
+// Initialize Faction Cards & AI Opponent Select
+function initLobbyUI() {
+  const cardsEl = document.getElementById('faction-cards');
+  const aiSelect = document.getElementById('ai-faction-select');
+
+  const randOpt = document.createElement('option');
+  randOpt.value = 'random';
+  randOpt.textContent = '🎲 Random Faction';
+  aiSelect.appendChild(randOpt);
+
+  for (const f of FACTION_LIST) {
+    const card = document.createElement('div');
+    card.className = `faction-card${f.id === selectedFactionId ? ' selected' : ''}`;
+    card.dataset.fid = f.id;
+    card.innerHTML = `
+      <div class="fc-emblem" style="border: 1px solid ${f.palette.accent}">${f.emblem}</div>
+      <div class="fc-info">
+        <div class="fc-name">${f.name}</div>
+        <div class="fc-species">${f.species}</div>
+        <div class="fc-play">${f.playstyle}</div>
+      </div>
+    `;
+    card.addEventListener('click', () => selectFaction(f.id));
+    cardsEl.appendChild(card);
+
+    const opt = document.createElement('option');
+    opt.value = f.id;
+    opt.textContent = `${f.emblem} ${f.name} (${f.playstyle})`;
+    if (f.id === 'ironclads') opt.selected = true;
+    aiSelect.appendChild(opt);
+  }
+
+  // Mode tabs
+  document.querySelectorAll('.mode-tab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.mode-tab').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      const mode = btn.dataset.mode;
+      document.getElementById('skirmish-panel').classList.toggle('active', mode === 'skirmish');
+      document.getElementById('multiplayer-panel').classList.toggle('active', mode === 'multiplayer');
+    });
+  });
+
+  // Detail tabs
+  document.querySelectorAll('.detail-tab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.detail-tab').forEach((b) => b.classList.remove('active'));
+      document.querySelectorAll('.detail-body').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(`detail-${btn.dataset.dtab}`).classList.add('active');
+    });
+  });
+
+  selectFaction(selectedFactionId);
+}
+
+function selectFaction(factionId) {
+  selectedFactionId = factionId;
+  document.querySelectorAll('.faction-card').forEach((c) => {
+    c.classList.toggle('selected', c.dataset.fid === factionId);
+  });
+  const f = FACTIONS_BY_ID[factionId];
+  document.getElementById('preview-faction-title').textContent = `${f.emblem} ${f.name}`;
+  document.getElementById('preview-faction-playstyle').textContent = `${f.species} • ${f.playstyle}`;
+  document.getElementById('faction-visual-desc').textContent = f.visualStyle;
+  document.getElementById('faction-strengths').innerHTML = f.strengths.map((s) => `<li>${s}</li>`).join('');
+  document.getElementById('faction-weaknesses').innerHTML = f.weaknesses.map((w) => `<li>${w}</li>`).join('');
+  document.getElementById('faction-passive-name').textContent = f.passive.name;
+  document.getElementById('faction-passive-desc').textContent = f.passive.desc;
+
+  // Populate 27 Buildings (9 categories × 3 tiers)
+  const bCatEl = document.getElementById('faction-buildings-catalog');
+  bCatEl.innerHTML = BUILDING_CATEGORIES.map((cat) => {
+    const items = f.buildingsByCategory[cat.id];
+    return `
+      <div class="cat-card">
+        <h5>${cat.name} (3)</h5>
+        ${items.map((b) => `<div class="cat-item"><b>T${b.tier} ${b.name}</b> — ${b.cost.metal}M/${b.cost.energy}E/${b.cost.crystal}C</div>`).join('')}
+      </div>
+    `;
+  }).join('');
+
+  // Populate 7 Units & 3 Abilities
+  const uCatEl = document.getElementById('faction-units-catalog');
+  uCatEl.innerHTML = `
+    <div class="cat-card">
+      <h5>Combat & Harvester Units (7)</h5>
+      ${f.units.map((u) => `<div class="cat-item"><b>T${u.tier} ${u.name}</b> (${u.role}) — HP ${u.hp} • DMG ${u.damage}</div>`).join('')}
+    </div>
+    <div class="cat-card">
+      <h5>Tactical Abilities (3)</h5>
+      ${f.abilities.map((a) => `<div class="cat-item"><b>T${a.tier} ${a.name}</b> — ${a.desc}</div>`).join('')}
+    </div>
+    <div class="cat-card">
+      <h5>Tech Research Tree (6)</h5>
+      ${f.techTree.map((t) => `<div class="cat-item"><b>${t.name}</b> — ${t.desc}</div>`).join('')}
+    </div>
+  `;
+
+  preview3D.showFaction(factionId);
+  if (ws && ws.readyState === 1) {
+    ws.send(JSON.stringify({ type: 'select_faction', factionId }));
+  }
+}
+
+// Start Skirmish vs AI
+document.getElementById('btn-start-skirmish').addEventListener('click', () => {
+  sound.click();
+  const playerName = document.getElementById('player-name-input').value.trim() || 'Commander';
+  let aiFaction = document.getElementById('ai-faction-select').value;
+  if (aiFaction === 'random') {
+    const others = FACTION_LIST.filter((f) => f.id !== selectedFactionId);
+    aiFaction = others[Math.floor(Math.random() * others.length)].id;
+  }
+  const diff = document.getElementById('ai-difficulty-select').value;
+  const diffMult = DIFFICULTIES[diff]?.resourceMultiplier ?? 1;
+
+  matchMode = 'skirmish';
+  localPlayerId = 0;
+  engine = new GameEngine({
+    factions: [selectedFactionId, aiFaction],
+    names: [playerName, `${FACTIONS_BY_ID[aiFaction].name} AI (${diff.toUpperCase()})`],
+    resourceMultipliers: [1, diffMult]
+  });
+  aiBot = new AIController(engine, 1, diff);
+  currentMap = engine.map;
+  latestSnapshot = engine.getSnapshotForPlayer(0);
+  enterMatchScreen();
+});
+
+function enterMatchScreen() {
+  inMatch = true;
+  paused = false;
+  selectedIds.clear();
+  controlGroups.clear();
+  pendingBuildDef = null;
+  pendingAbilityIdx = null;
+  pendingHijackMode = false;
+  hud.reset();
+
+  document.getElementById('match-end-modal').classList.add('hidden');
+  document.getElementById('lobby-screen').classList.remove('active');
+  document.getElementById('game-screen').classList.add('active');
+  document.getElementById('btn-pause').style.display = matchMode === 'skirmish' ? 'inline-block' : 'none';
+
+  rtsRenderer.resize();
+  rtsRenderer.initMap(currentMap, localPlayerId);
+}
+
+function exitToLobby() {
+  inMatch = false;
+  engine = null;
+  aiBot = null;
+  latestSnapshot = null;
+  document.getElementById('game-screen').classList.remove('active');
+  document.getElementById('lobby-screen').classList.add('active');
+  preview3D.resize();
+}
+
+document.getElementById('btn-exit-match').addEventListener('click', () => {
+  if (matchMode === 'multiplayer' && ws && ws.readyState === 1) {
+    ws.send(JSON.stringify({ type: 'forfeit' }));
+  }
+  exitToLobby();
+});
+document.getElementById('btn-return-lobby').addEventListener('click', exitToLobby);
+
+document.getElementById('btn-pause').addEventListener('click', () => {
+  if (matchMode !== 'skirmish') return;
+  paused = !paused;
+  document.getElementById('btn-pause').textContent = paused ? '▶ Resume' : '⏸ Pause';
+});
+
+document.getElementById('btn-mute').addEventListener('click', () => {
+  sound.setMuted(!sound.muted);
+  document.getElementById('btn-mute').textContent = sound.muted ? '🔇 Muted' : '🔊 Sound';
+});
+
+document.getElementById('btn-edge-pan').addEventListener('click', () => {
+  rtsRenderer.edgePanEnabled = !rtsRenderer.edgePanEnabled;
+  document.getElementById('btn-edge-pan').textContent = `Edge Pan: ${rtsRenderer.edgePanEnabled ? 'ON' : 'OFF'}`;
+});
+
+// Unified command dispatch (Skirmish local or WebSocket PvP)
+function sendCommand(cmd) {
+  if (!inMatch) return;
+  if (matchMode === 'skirmish' && engine) {
+    const res = engine.issueCommand(localPlayerId, cmd);
+    if (!res.ok && res.error) {
+      engine._pushAlert(localPlayerId, res.error, 'danger');
+    }
+  } else if (matchMode === 'multiplayer' && ws && ws.readyState === 1) {
+    ws.send(JSON.stringify({ type: 'cmd', cmd }));
+  }
+}
+
+// =========================================================================
+// ONLINE PVP WEBSOCKET MULTIPLAYER
+// =========================================================================
+function connectMultiplayer() {
+  if (ws && ws.readyState === 1) return;
+  const customUrl = document.getElementById('mp-server-url')?.value.trim();
+  const isStaticHost = location.hostname.endsWith('github.io');
+  if (!customUrl && isStaticHost) {
+    const badge = document.getElementById('mp-conn-badge');
+    badge.textContent = 'Static Hosting — Enter PvP Server URL or run locally';
+    badge.classList.remove('online');
+    return;
+  }
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const targetUrl = customUrl || `${proto}//${location.host}`;
+  ws = new WebSocket(targetUrl);
+
+  ws.onopen = () => {
+    const badge = document.getElementById('mp-conn-badge');
+    badge.textContent = 'Connected';
+    badge.classList.add('online');
+    ws.send(JSON.stringify({
+      type: 'list_lobbies',
+      name: document.getElementById('player-name-input').value.trim() || 'Commander',
+      factionId: selectedFactionId
+    }));
+  };
+
+  ws.onclose = () => {
+    const badge = document.getElementById('mp-conn-badge');
+    badge.textContent = 'Offline';
+    badge.classList.remove('online');
+    document.getElementById('mp-queue-banner').classList.add('hidden');
+    document.getElementById('mp-active-lobby').classList.add('hidden');
+  };
+
+  ws.onmessage = (ev) => {
+    const msg = JSON.parse(ev.data);
+    switch (msg.type) {
+      case 'welcome':
+        mpClientId = msg.clientId;
+        break;
+      case 'queue_status':
+        document.getElementById('mp-queue-banner').classList.toggle('hidden', !msg.queued);
+        break;
+      case 'lobbies_list':
+        renderOpenLobbies(msg.lobbies);
+        break;
+      case 'lobby_update':
+        currentLobby = msg.lobby;
+        renderActiveLobby(msg.lobby);
+        break;
+      case 'match_start':
+        matchMode = 'multiplayer';
+        localPlayerId = msg.playerId;
+        currentMap = msg.map;
+        document.getElementById('mp-queue-banner').classList.add('hidden');
+        document.getElementById('mp-active-lobby').classList.add('hidden');
+        enterMatchScreen();
+        break;
+      case 'state':
+        latestSnapshot = msg.snapshot;
+        break;
+      case 'error':
+      case 'cmd_error':
+        if (latestSnapshot) {
+          latestSnapshot.player.alerts.push({ text: msg.message, severity: 'danger' });
+        } else {
+          alert(msg.message);
+        }
+        break;
+    }
+  };
+}
+
+function renderOpenLobbies(lobbies) {
+  const listEl = document.getElementById('open-lobbies-list');
+  if (lobbies.length === 0) {
+    listEl.innerHTML = `<div class="empty-inspector">No open custom lobbies. Create one or use Quick Matchmaking!</div>`;
+    return;
+  }
+  listEl.innerHTML = '';
+  for (const l of lobbies) {
+    const row = document.createElement('div');
+    row.className = 'lobby-row';
+    const f = FACTIONS_BY_ID[l.hostFaction];
+    row.innerHTML = `
+      <span><b>${l.code}</b> — ${l.hostName} (${f?.emblem ?? ''} ${f?.name ?? ''})</span>
+      <button class="btn-secondary">Join</button>
+    `;
+    row.querySelector('button').onclick = () => {
+      connectMultiplayer();
+      ws.send(JSON.stringify({
+        type: 'join_lobby',
+        code: l.code,
+        name: document.getElementById('player-name-input').value.trim() || 'Commander',
+        factionId: selectedFactionId
+      }));
+    };
+    listEl.appendChild(row);
+  }
+}
+
+function renderActiveLobby(lobby) {
+  const box = document.getElementById('mp-active-lobby');
+  box.classList.remove('hidden');
+  document.getElementById('lobby-code-display').textContent = lobby.code;
+  document.getElementById('lobby-players-list').innerHTML = lobby.players
+    .map((p) => {
+      const f = FACTIONS_BY_ID[p.factionId];
+      return `<div>${p.name} • ${f?.emblem ?? ''} ${f?.name ?? p.factionId} — <b>${p.ready ? 'READY' : 'WAITING'}</b></div>`;
+    })
+    .join('');
+  document.getElementById('btn-lobby-start').style.display = lobby.hostId === mpClientId ? 'inline-block' : 'none';
+}
+
+document.getElementById('btn-mp-connect').addEventListener('click', connectMultiplayer);
+document.getElementById('btn-quick-match').addEventListener('click', () => {
+  connectMultiplayer();
+  const sendFind = () => {
+    ws.send(JSON.stringify({
+      type: 'find_match',
+      name: document.getElementById('player-name-input').value.trim() || 'Commander',
+      factionId: selectedFactionId
+    }));
+  };
+  if (ws.readyState === 1) sendFind();
+  else ws.addEventListener('open', sendFind, { once: true });
+});
+document.getElementById('btn-cancel-queue').addEventListener('click', () => {
+  ws?.send(JSON.stringify({ type: 'cancel_match' }));
+});
+document.getElementById('btn-create-lobby').addEventListener('click', () => {
+  connectMultiplayer();
+  const sendCreate = () => {
+    ws.send(JSON.stringify({
+      type: 'create_lobby',
+      name: document.getElementById('player-name-input').value.trim() || 'Commander',
+      factionId: selectedFactionId
+    }));
+  };
+  if (ws.readyState === 1) sendCreate();
+  else ws.addEventListener('open', sendCreate, { once: true });
+});
+document.getElementById('btn-join-code').addEventListener('click', () => {
+  const code = document.getElementById('join-code-input').value.trim();
+  if (!code) return;
+  connectMultiplayer();
+  const sendJoin = () => {
+    ws.send(JSON.stringify({
+      type: 'join_lobby',
+      code,
+      name: document.getElementById('player-name-input').value.trim() || 'Commander',
+      factionId: selectedFactionId
+    }));
+  };
+  if (ws.readyState === 1) sendJoin();
+  else ws.addEventListener('open', sendJoin, { once: true });
+});
+document.getElementById('btn-leave-lobby').addEventListener('click', () => {
+  ws?.send(JSON.stringify({ type: 'leave_lobby' }));
+  document.getElementById('mp-active-lobby').classList.add('hidden');
+});
+document.getElementById('btn-lobby-ready').addEventListener('click', () => {
+  const me = currentLobby?.players.find((p) => p.clientId === mpClientId);
+  ws?.send(JSON.stringify({ type: 'set_ready', ready: !me?.ready }));
+});
+document.getElementById('btn-lobby-start').addEventListener('click', () => {
+  ws?.send(JSON.stringify({ type: 'start_match' }));
+});
+
+// =========================================================================
+// IN-GAME INPUT HANDLING (Box Select, Right-Click Context, Minimap, Hotkeys)
+// =========================================================================
+const gameCanvas = document.getElementById('game-canvas');
+gameCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+window.addEventListener('mousemove', (e) => {
+  rtsRenderer.mouseScreen.x = e.clientX;
+  rtsRenderer.mouseScreen.y = e.clientY;
+  if (!inMatch) return;
+
+  if (isDraggingBox) {
+    rtsRenderer.dragBox = { x1: dragStart.x, y1: dragStart.y, x2: e.clientX, y2: e.clientY };
+  }
+
+  const wp = rtsRenderer.screenToWorld(e.clientX, e.clientY);
+  if (pendingBuildDef && wp) {
+    const valid = canPreviewBuild(pendingBuildDef, wp.x, wp.z);
+    rtsRenderer.setBuildPreview(pendingBuildDef, wp, valid);
+  } else {
+    rtsRenderer.setBuildPreview(null, null, false);
+  }
+
+  if (pendingAbilityIdx !== null && wp && latestSnapshot) {
+    const f = FACTIONS_BY_ID[latestSnapshot.player.factionId];
+    rtsRenderer.setAbilityPreview(f.abilities[pendingAbilityIdx], wp);
+  } else {
+    rtsRenderer.setAbilityPreview(null, null);
+  }
+});
+
+function canPreviewBuild(def, x, z) {
+  if (!latestSnapshot) return false;
+  const lim = HALF_MAP - def.radius - 2;
+  if (Math.abs(x) > lim || Math.abs(z) > lim) return false;
+  for (const b of latestSnapshot.buildings) {
+    if (Math.hypot(b.x - x, b.z - z) < b.radius + def.radius + 1.0) return false;
+  }
+  for (const obs of currentMap.obstacles) {
+    if (Math.hypot(obs.x - x, obs.z - z) < obs.radius + def.radius + 0.6) return false;
+  }
+  return true;
+}
+
+gameCanvas.addEventListener('mousedown', (e) => {
+  if (!inMatch || !latestSnapshot) return;
+  const wp = rtsRenderer.screenToWorld(e.clientX, e.clientY);
+
+  if (e.button === 0) {
+    // Left click: Build placement / Ability cast / Hijack / Box selection
+    if (pendingBuildDef && wp) {
+      sendCommand({ type: 'build', buildingDefId: pendingBuildDef.id, x: wp.x, z: wp.z });
+      sound.build();
+      if (!e.shiftKey) {
+        pendingBuildDef = null;
+        rtsRenderer.setBuildPreview(null, null, false);
+      }
+      return;
+    }
+
+    if (pendingAbilityIdx !== null && wp) {
+      sendCommand({ type: 'ability', abilityIndex: pendingAbilityIdx, x: wp.x, z: wp.z });
+      sound.ability();
+      pendingAbilityIdx = null;
+      rtsRenderer.setAbilityPreview(null, null);
+      return;
+    }
+
+    if (pendingHijackMode && wp) {
+      const target = findEntityAt(wp.x, wp.z, (ent) => ent.playerId !== localPlayerId && !ent.category);
+      if (target) {
+        sendCommand({ type: 'hijack', unitIds: Array.from(selectedIds), targetId: target.id });
+        sound.order();
+      }
+      pendingHijackMode = false;
+      return;
+    }
+
+    isDraggingBox = true;
+    dragStart = { x: e.clientX, y: e.clientY };
+    rtsRenderer.dragBox = { x1: e.clientX, y1: e.clientY, x2: e.clientX, y2: e.clientY };
+  } else if (e.button === 2) {
+    // Right-click cancels placement OR issues contextual RTS order
+    if (pendingBuildDef || pendingAbilityIdx !== null || pendingHijackMode) {
+      pendingBuildDef = null;
+      pendingAbilityIdx = null;
+      pendingHijackMode = false;
+      rtsRenderer.setBuildPreview(null, null, false);
+      rtsRenderer.setAbilityPreview(null, null);
+      return;
+    }
+    if (wp) issueContextRightClick(wp.x, wp.z);
+  }
+});
+
+window.addEventListener('mouseup', (e) => {
+  if (!isDraggingBox || e.button !== 0) return;
+  isDraggingBox = false;
+  const box = rtsRenderer.dragBox;
+  rtsRenderer.dragBox = null;
+  if (!inMatch || !latestSnapshot || !box) return;
+
+  const dist = Math.hypot(box.x2 - box.x1, box.y2 - box.y1);
+  if (!e.shiftKey) selectedIds.clear();
+
+  if (dist < 8) {
+    // Single click selection (with double-click select similar!)
+    const wp = rtsRenderer.screenToWorld(e.clientX, e.clientY);
+    if (!wp) return;
+    const hitUnit = findEntityAt(wp.x, wp.z, (u) => !u.category);
+    if (hitUnit) {
+      const now = performance.now();
+      if (now - lastClickTime < 350 && lastClickUnitDef === hitUnit.defId && hitUnit.playerId === localPlayerId) {
+        for (const u of latestSnapshot.units) {
+          if (u.playerId === localPlayerId && u.defId === hitUnit.defId) selectedIds.add(u.id);
+        }
+      } else {
+        selectedIds.add(hitUnit.id);
+      }
+      lastClickTime = now;
+      lastClickUnitDef = hitUnit.defId;
+      sound.click();
+      return;
+    }
+
+    const hitBuilding = findEntityAt(wp.x, wp.z, (b) => Boolean(b.category));
+    if (hitBuilding) {
+      selectedIds.add(hitBuilding.id);
+      hud.activeCategory = null;
+      sound.click();
+    }
+  } else {
+    // Marquee box-selection (prioritize friendly units)
+    const minX = Math.min(box.x1, box.x2);
+    const maxX = Math.max(box.x1, box.x2);
+    const minY = Math.min(box.y1, box.y2);
+    const maxY = Math.max(box.y1, box.y2);
+    for (const u of latestSnapshot.units) {
+      if (u.playerId !== localPlayerId) continue;
+      const scr = rtsRenderer.worldToScreen(u.x, u.isAir ? 5.2 : 0.8, u.z);
+      if (scr && scr.x >= minX && scr.x <= maxX && scr.y >= minY && scr.y <= maxY) {
+        selectedIds.add(u.id);
+      }
+    }
+    if (selectedIds.size > 0) sound.click();
+  }
+});
+
+function findEntityAt(wx, wz, filterFn) {
+  if (!latestSnapshot) return null;
+  let best = null;
+  let bestDist = Infinity;
+  for (const u of latestSnapshot.units) {
+    if (!filterFn(u)) continue;
+    const d = Math.hypot(u.x - wx, u.z - wz);
+    if (d <= (u.radius ?? 1.2) + 1.4 && d < bestDist) {
+      bestDist = d;
+      best = u;
+    }
+  }
+  for (const b of latestSnapshot.buildings) {
+    if (!filterFn(b)) continue;
+    const d = Math.hypot(b.x - wx, b.z - wz);
+    if (d <= b.radius + 1.2 && d < bestDist) {
+      bestDist = d;
+      best = b;
+    }
+  }
+  return best;
+}
+
+function issueContextRightClick(wx, wz) {
+  if (!latestSnapshot || selectedIds.size === 0) return;
+
+  // Check if a production building is selected -> set rally point
+  const selBuilding = latestSnapshot.buildings.find((b) => selectedIds.has(b.id) && b.playerId === localPlayerId);
+  if (selBuilding && selBuilding.category === 'production') {
+    sendCommand({ type: 'setRally', buildingId: selBuilding.id, x: wx, z: wz });
+    rtsRenderer.spawnOrderMarker(wx, wz, 0x38bdf8);
+    sound.order();
+    return;
+  }
+
+  const unitIds = latestSnapshot.units
+    .filter((u) => selectedIds.has(u.id) && u.playerId === localPlayerId)
+    .map((u) => u.id);
+  if (unitIds.length === 0) return;
+
+  // 1. Right-click enemy -> attackTarget
+  const enemy = findEntityAt(wx, wz, (e) => e.playerId !== localPlayerId);
+  if (enemy) {
+    sendCommand({ type: 'attackTarget', unitIds, targetId: enemy.id });
+    rtsRenderer.spawnOrderMarker(enemy.x, enemy.z, 0xef4444);
+    sound.order();
+    return;
+  }
+
+  // 2. Right-click friendly bunker -> garrison
+  const bunker = findEntityAt(wx, wz, (b) => {
+    if (!b.category || b.playerId !== localPlayerId || !b.completed) return false;
+    const def = getBuildingDef(b.factionId, b.defId);
+    return (def?.bunkerSlots ?? 0) > 0;
+  });
+  if (bunker) {
+    sendCommand({ type: 'garrison', unitIds, bunkerId: bunker.id });
+    rtsRenderer.spawnOrderMarker(bunker.x, bunker.z, 0x38bdf8);
+    sound.order();
+    return;
+  }
+
+  // 3. Right-click resource node -> gather (if harvesters selected)
+  for (const r of latestSnapshot.resources) {
+    if (Math.hypot(r.x - wx, r.z - wz) <= r.radius + 1.8) {
+      sendCommand({ type: 'gather', unitIds, resourceId: r.id });
+      rtsRenderer.spawnOrderMarker(r.x, r.z, 0xfacc15);
+      sound.order();
+      return;
+    }
+  }
+
+  // 4. Right-click wreckage -> scavenge (Junk-Weavers)
+  for (const wk of latestSnapshot.wreckages) {
+    if (Math.hypot(wk.x - wx, wk.z - wz) <= 2.4) {
+      sendCommand({ type: 'scavenge', unitIds, wreckId: wk.id });
+      rtsRenderer.spawnOrderMarker(wk.x, wk.z, 0x84cc16);
+      sound.order();
+      return;
+    }
+  }
+
+  // 5. Default -> move
+  sendCommand({ type: 'move', unitIds, x: wx, z: wz });
+  rtsRenderer.spawnOrderMarker(wx, wz, 0x22c55e);
+  sound.order();
+}
+
+// Minimap navigation & command
+const minimapCanvas = document.getElementById('minimap-canvas');
+minimapCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
+minimapCanvas.addEventListener('mousedown', (e) => {
+  if (!inMatch || !latestSnapshot) return;
+  const rect = minimapCanvas.getBoundingClientRect();
+  const nx = (e.clientX - rect.left) / rect.width;
+  const nz = (e.clientY - rect.top) / rect.height;
+  const wx = nx * MAP_SIZE - HALF_MAP;
+  const wz = nz * MAP_SIZE - HALF_MAP;
+  if (e.button === 0) {
+    rtsRenderer.jumpTo(wx, wz);
+  } else if (e.button === 2) {
+    const unitIds = latestSnapshot.units
+      .filter((u) => selectedIds.has(u.id) && u.playerId === localPlayerId)
+      .map((u) => u.id);
+    if (unitIds.length > 0) {
+      sendCommand({ type: 'attackMove', unitIds, x: wx, z: wz });
+      rtsRenderer.spawnOrderMarker(wx, wz, 0xef4444);
+      sound.order();
+    }
+  }
+});
+
+gameCanvas.addEventListener('wheel', (e) => {
+  if (!inMatch) return;
+  rtsRenderer.zoom(e.deltaY);
+}, { passive: true });
+
+window.addEventListener('keydown', (e) => {
+  if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'SELECT') return;
+  rtsRenderer.keys.add(e.code);
+  if (!inMatch) return;
+
+  if (e.code === 'Escape') {
+    pendingBuildDef = null;
+    pendingAbilityIdx = null;
+    pendingHijackMode = false;
+    rtsRenderer.setBuildPreview(null, null, false);
+    rtsRenderer.setAbilityPreview(null, null);
+  } else if (e.code === 'KeyB') {
+    sendCommand({ type: 'toggleBurrow', unitIds: Array.from(selectedIds) });
+  } else if (e.code === 'KeyC') {
+    sendCommand({ type: 'toggleCloak', unitIds: Array.from(selectedIds) });
+  } else if (e.code === 'KeyS') {
+    sendCommand({ type: 'stop', unitIds: Array.from(selectedIds) });
+  } else if (e.code === 'KeyH') {
+    pendingHijackMode = true;
+  } else if (e.code.startsWith('Digit')) {
+    const d = e.code.slice(5);
+    if (e.ctrlKey) {
+      e.preventDefault();
+      controlGroups.set(d, new Set(selectedIds));
+    } else if (controlGroups.has(d)) {
+      selectedIds.clear();
+      for (const id of controlGroups.get(d)) selectedIds.add(id);
+    }
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  rtsRenderer.keys.delete(e.code);
+});
+
+window.addEventListener('resize', () => {
+  if (inMatch) rtsRenderer.resize();
+  else preview3D.resize();
+});
+
+// =========================================================================
+// MAIN ANIMATION & SIMULATION LOOP
+// =========================================================================
+let lastTime = performance.now();
+let simAccum = 0;
+
+function gameLoop(now) {
+  requestAnimationFrame(gameLoop);
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  if (!inMatch) {
+    preview3D.render(now * 0.001);
+    return;
+  }
+
+  rtsRenderer.updateCamera(dt);
+
+  if (matchMode === 'skirmish' && engine && !paused) {
+    simAccum += dt;
+    while (simAccum >= SIM_DT) {
+      engine.step(SIM_DT);
+      aiBot?.update(SIM_DT);
+      simAccum -= SIM_DT;
+    }
+    latestSnapshot = engine.getSnapshotForPlayer(localPlayerId);
+  }
+
+  if (latestSnapshot) {
+    rtsRenderer.syncSnapshot(latestSnapshot, selectedIds, dt);
+    hud.update(latestSnapshot, selectedIds, currentMap, rtsRenderer.camTarget);
+
+    for (const ev of latestSnapshot.events) {
+      if (ev.type === 'explosion') sound.explosion();
+    }
+
+    if (latestSnapshot.winner !== null) {
+      const modal = document.getElementById('match-end-modal');
+      if (modal.classList.contains('hidden')) {
+        modal.classList.remove('hidden');
+        const won = latestSnapshot.winner === localPlayerId;
+        document.getElementById('end-title').textContent = won ? 'VICTORY' : 'DEFEAT';
+        document.getElementById('end-title').style.color = won ? '#22c55e' : '#ef4444';
+        document.getElementById('end-reason').textContent = latestSnapshot.winReason;
+        const mins = Math.floor(latestSnapshot.time / 60);
+        const secs = Math.floor(latestSnapshot.time % 60);
+        document.getElementById('end-stats').innerHTML = `
+          <div>Match Duration: <b>${mins}m ${secs}s</b></div>
+          <div>Faction: <b>${FACTIONS_BY_ID[latestSnapshot.player.factionId].name}</b></div>
+          <div>Final Control Used: <b>${latestSnapshot.player.controlUsed} / ${latestSnapshot.player.controlMax}</b></div>
+        `;
+      }
+    }
+  }
+}
+
+initLobbyUI();
+requestAnimationFrame(gameLoop);

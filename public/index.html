@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MECHA-SWARM — 3D Robotic Insect RTS</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- FACTION SELECTION & MATCHMAKING LOBBY -->
+  <div id="lobby-screen" class="screen active">
+    <header class="lobby-header">
+      <div class="brand">
+        <span class="brand-badge">3D RTS</span>
+        <h1>MECHA-SWARM</h1>
+        <p class="subtitle">Asymmetric Robotic Insect Real-Time Strategy • 8 Factions • 216 Unique Structures</p>
+      </div>
+      <div class="mode-tabs">
+        <button class="mode-tab active" data-mode="skirmish">⚔ Skirmish vs AI</button>
+        <button class="mode-tab" data-mode="multiplayer">🌐 Online PvP</button>
+      </div>
+    </header>
+
+    <main class="lobby-grid">
+      <!-- Left: 8 Faction Cards -->
+      <section class="panel faction-list-panel">
+        <div class="panel-title">Select Your Robotic Insect Faction (8)</div>
+        <div id="faction-cards" class="faction-cards"></div>
+      </section>
+
+      <!-- Center: 3D Faction Preview + Strengths/Weaknesses + 27 Buildings Explorer -->
+      <section class="panel faction-detail-panel">
+        <div class="preview-stage">
+          <canvas id="preview-canvas"></canvas>
+          <div class="preview-overlay">
+            <div id="preview-faction-title" class="preview-title"></div>
+            <div id="preview-faction-playstyle" class="preview-playstyle"></div>
+          </div>
+        </div>
+
+        <div class="detail-tabs">
+          <button class="detail-tab active" data-dtab="overview">Overview & Balance</button>
+          <button class="detail-tab" data-dtab="buildings">27 Buildings (9×3)</button>
+          <button class="detail-tab" data-dtab="units">Units & Abilities</button>
+        </div>
+
+        <div id="detail-overview" class="detail-body active">
+          <p id="faction-visual-desc" class="visual-desc"></p>
+          <div class="sw-grid">
+            <div class="sw-box strengths">
+              <h4>Strengths</h4>
+              <ul id="faction-strengths"></ul>
+            </div>
+            <div class="sw-box weaknesses">
+              <h4>Weaknesses</h4>
+              <ul id="faction-weaknesses"></ul>
+            </div>
+          </div>
+          <div class="passive-box">
+            <span class="pill">PASSIVE</span>
+            <strong id="faction-passive-name"></strong>:
+            <span id="faction-passive-desc"></span>
+          </div>
+        </div>
+
+        <div id="detail-buildings" class="detail-body">
+          <div id="faction-buildings-catalog" class="catalog-grid"></div>
+        </div>
+
+        <div id="detail-units" class="detail-body">
+          <div id="faction-units-catalog" class="catalog-grid"></div>
+        </div>
+      </section>
+
+      <!-- Right: Match Setup (Skirmish or Online PvP) -->
+      <section class="panel match-setup-panel">
+        <div id="skirmish-panel" class="setup-mode active">
+          <div class="panel-title">Skirmish vs AI Bot</div>
+          <label class="field">
+            <span>Commander Name</span>
+            <input id="player-name-input" type="text" value="Commander" maxlength="20" />
+          </label>
+          <label class="field">
+            <span>Opponent Faction</span>
+            <select id="ai-faction-select"></select>
+          </label>
+          <label class="field">
+            <span>AI Difficulty</span>
+            <select id="ai-difficulty-select">
+              <option value="easy">Easy — Relaxed Expansion</option>
+              <option value="normal" selected>Normal — Balanced Tactician</option>
+              <option value="hard">Hard — Adaptive Counterplay</option>
+              <option value="brutal">Brutal — Aggressive Apex Micro</option>
+            </select>
+          </label>
+          <button id="btn-start-skirmish" class="btn-primary btn-lg">LAUNCH SKIRMISH</button>
+
+          <div class="controls-hint">
+            <h4>RTS Controls</h4>
+            <p><b>Left-Click / Drag:</b> Select / Box-Select units</p>
+            <p><b>Right-Click:</b> Context Move / Attack / Gather / Garrison</p>
+            <p><b>WASD / Arrows / Edge:</b> Pan Camera • <b>Q/E:</b> Rotate • <b>Wheel:</b> Zoom</p>
+            <p><b>Ctrl + 1–9:</b> Save Control Group • <b>1–9:</b> Recall Group</p>
+            <p><b>Hotkeys:</b> A (Attack-Move), S (Stop), B (Burrow), C (Cloak)</p>
+          </div>
+        </div>
+
+        <div id="multiplayer-panel" class="setup-mode">
+          <div class="panel-title">Real-Time Online PvP</div>
+          <label class="field">
+            <span>PvP WebSocket Server (optional)</span>
+            <input id="mp-server-url" type="text" placeholder="Auto (same host) or wss://your-server" />
+          </label>
+          <div class="mp-status-row">
+            <span id="mp-conn-badge" class="conn-badge">Offline</span>
+            <button id="btn-mp-connect" class="btn-secondary">Connect Server</button>
+          </div>
+          <div class="mp-actions">
+            <button id="btn-quick-match" class="btn-primary">⚡ Quick Matchmaking</button>
+            <button id="btn-create-lobby" class="btn-secondary">➕ Create Custom Lobby</button>
+          </div>
+          <div id="mp-queue-banner" class="mp-banner hidden">
+            <span>Searching for live opponent...</span>
+            <button id="btn-cancel-queue" class="btn-danger-sm">Cancel</button>
+          </div>
+          <div id="mp-active-lobby" class="mp-lobby-box hidden">
+            <div class="lobby-code-row">
+              <span>Lobby Code: <strong id="lobby-code-display"></strong></span>
+              <button id="btn-leave-lobby" class="btn-danger-sm">Leave</button>
+            </div>
+            <div id="lobby-players-list" class="lobby-players"></div>
+            <div class="lobby-btns">
+              <button id="btn-lobby-ready" class="btn-secondary">Toggle Ready</button>
+              <button id="btn-lobby-start" class="btn-primary">Start PvP Match</button>
+            </div>
+          </div>
+          <div class="join-code-row">
+            <input id="join-code-input" type="text" placeholder="Enter Room Code" maxlength="6" />
+            <button id="btn-join-code" class="btn-secondary">Join</button>
+          </div>
+          <div class="panel-subtitle">Open Lobbies</div>
+          <div id="open-lobbies-list" class="open-lobbies"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- IN-GAME 3D RTS VIEWPORT & HUD -->
+  <div id="game-screen" class="screen">
+    <canvas id="game-canvas"></canvas>
+    <canvas id="overlay-canvas"></canvas>
+
+    <!-- Top Resource & Status Bar -->
+    <div id="top-hud" class="hud-top">
+      <div class="hud-faction-tag">
+        <span id="hud-faction-emblem"></span>
+        <div>
+          <div id="hud-faction-name" class="hud-fname"></div>
+          <div id="hud-tech-tier" class="hud-tier">Tier I Tech</div>
+        </div>
+      </div>
+
+      <div class="hud-resources">
+        <div class="res-pill metal" title="Scrap Alloy (Primary structural metal)">
+          <span class="res-icon">⚙</span>
+          <div>
+            <div class="res-label">Scrap Alloy</div>
+            <div id="res-metal" class="res-val">500 / 800</div>
+          </div>
+        </div>
+        <div class="res-pill energy" title="Volt-Plasma (Weaponry, shields & abilities)">
+          <span class="res-icon">⚡</span>
+          <div>
+            <div class="res-label">Volt-Plasma</div>
+            <div id="res-energy" class="res-val">240 / 500</div>
+          </div>
+        </div>
+        <div class="res-pill crystal" title="Bio-Quartz (Tech research, stealth & elites)">
+          <span class="res-icon">❖</span>
+          <div>
+            <div class="res-label">Bio-Quartz</div>
+            <div id="res-crystal" class="res-val">140 / 350</div>
+          </div>
+        </div>
+        <div class="res-pill control" title="Control Points consumed by BOTH units and buildings">
+          <span class="res-icon">◈</span>
+          <div>
+            <div class="res-label">Control Cap</div>
+            <div id="res-control" class="res-val">5 / 12</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-controls-bar">
+        <span id="hud-timer" class="hud-timer">00:00</span>
+        <button id="btn-edge-pan" class="hud-btn" title="Toggle mouse edge camera panning">Edge Pan: ON</button>
+        <button id="btn-mute" class="hud-btn">🔊 Sound</button>
+        <button id="btn-pause" class="hud-btn">⏸ Pause</button>
+        <button id="btn-exit-match" class="hud-btn danger">Exit</button>
+      </div>
+    </div>
+
+    <!-- Main Base Lost Warning Banner -->
+    <div id="base-warning-banner" class="base-warning hidden">
+      ⚠ MAIN BASE DESTROYED — Construction disabled, -30% combat power! Defeat in <span id="base-countdown">45</span>s
+    </div>
+
+    <!-- Tactical Alert Feed -->
+    <div id="alert-feed" class="alert-feed"></div>
+
+    <!-- Tactical Abilities Dock (Left Edge) -->
+    <div id="abilities-dock" class="abilities-dock"></div>
+
+    <!-- Bottom HUD Row -->
+    <div class="hud-bottom">
+      <!-- Bottom-Left: Minimap -->
+      <div class="hud-panel minimap-wrap">
+        <canvas id="minimap-canvas" width="210" height="210"></canvas>
+      </div>
+
+      <!-- Bottom-Center: Selection Inspector & Queues -->
+      <div class="hud-panel inspector-wrap">
+        <div id="inspector-content" class="inspector-body">
+          <div class="empty-inspector">Select units, structures, or resource nodes. Use the 9-Category Command Card on the right to build.</div>
+        </div>
+      </div>
+
+      <!-- Bottom-Right: 9-Category Command Card -->
+      <div class="hud-panel command-wrap">
+        <div class="cmd-header">
+          <span id="cmd-title">Build Menu (9 Categories)</span>
+          <button id="btn-cmd-back" class="cmd-back hidden">← Categories</button>
+        </div>
+        <div id="command-grid" class="command-grid"></div>
+      </div>
+    </div>
+
+    <!-- Match End Modal -->
+    <div id="match-end-modal" class="modal hidden">
+      <div class="modal-card">
+        <h2 id="end-title">VICTORY</h2>
+        <p id="end-reason"></p>
+        <div id="end-stats" class="end-stats"></div>
+        <button id="btn-return-lobby" class="btn-primary btn-lg">Return to Faction Select</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "mecha-swarm",
+  "version": "1.0.0",
+  "description": "MECHA-SWARM: 3D Robotic Insect Real-Time Strategy (RTS) Game",
+  "type": "module",
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node tests/verify-game.mjs"
+  },
+  "dependencies": {
+    "three": "^0.187.0",
+    "ws": "^8.23.1"
+  }
+}
