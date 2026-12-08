@@ -32,12 +32,12 @@ export class FactionPreview3D {
     this.camera.position.set(0, 7.5, 13.5);
     this.camera.lookAt(0, 1.8, 0);
 
-    this.scene.add(new THREE.HemisphereLight(0x7dd3fc, 0x0f172a, 1.0));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.55);
+    this.scene.add(new THREE.HemisphereLight(0x7dd3fc, 0x0f172a, 0.72));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.15);
     sun.position.set(8, 16, 10);
     this.scene.add(sun);
 
-    this.rimLight = new THREE.PointLight(0x38bdf8, 6.0, 24, 2);
+    this.rimLight = new THREE.PointLight(0x38bdf8, 2.2, 20, 2);
     this.rimLight.position.set(-4, 5, 4);
     this.scene.add(this.rimLight);
 
@@ -51,7 +51,7 @@ export class FactionPreview3D {
     this.pedestalRingMat = new THREE.MeshStandardMaterial({
       color: 0x38bdf8,
       emissive: 0x38bdf8,
-      emissiveIntensity: 1.8,
+      emissiveIntensity: 0.65,
       side: THREE.DoubleSide
     });
     const pedRing = new THREE.Mesh(new THREE.RingGeometry(6.1, 6.45, 36), this.pedestalRingMat);

@@ -34,7 +34,7 @@ export class RTSRenderer {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 0.92;
 
     // PBR Metallic Reflections via RoomEnvironment
     try {
@@ -51,9 +51,9 @@ export class RTSRenderer {
       this.composer.addPass(new RenderPass(this.scene, this.camera));
       this.bloomPass = new UnrealBloomPass(
         new THREE.Vector2(window.innerWidth, window.innerHeight),
-        0.34, // strength
-        0.32, // radius
-        0.85  // threshold
+        0.14, // strength
+        0.22, // radius
+        0.96  // threshold
       );
       this.composer.addPass(this.bloomPass);
       this.composer.addPass(new OutputPass());
@@ -98,10 +98,10 @@ export class RTSRenderer {
   }
 
   _setupLights() {
-    const hemi = new THREE.HemisphereLight(0x7dd3fc, 0x111827, 0.85);
+    const hemi = new THREE.HemisphereLight(0x6495c4, 0x0b1120, 0.52);
     this.scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight(0xe0f2fe, 1.55);
+    const sun = new THREE.DirectionalLight(0xe0f2fe, 0.95);
     sun.position.set(65, 115, 45);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
@@ -114,11 +114,11 @@ export class RTSRenderer {
     sun.shadow.camera.bottom = -d;
     this.scene.add(sun);
 
-    const cyanRim = new THREE.DirectionalLight(0x38bdf8, 0.7);
+    const cyanRim = new THREE.DirectionalLight(0x38bdf8, 0.28);
     cyanRim.position.set(-75, 45, -65);
     this.scene.add(cyanRim);
 
-    const magentaRim = new THREE.DirectionalLight(0xd946ef, 0.45);
+    const magentaRim = new THREE.DirectionalLight(0xd946ef, 0.18);
     magentaRim.position.set(70, 35, -70);
     this.scene.add(magentaRim);
   }
@@ -486,7 +486,7 @@ export class RTSRenderer {
       // Glowing 3D energy laser/plasma bolt (triggers UnrealBloom glow!)
       const radius = ev.beam ? 0.14 : 0.1;
       const geo = new THREE.CylinderGeometry(radius, radius, len, 6);
-      const mat = new THREE.MeshBasicMaterial({ color: color.clone().multiplyScalar(1.8), transparent: true, opacity: 0.95 });
+      const mat = new THREE.MeshBasicMaterial({ color: color.clone().multiplyScalar(1.15), transparent: true, opacity: 0.92 });
       const bolt = new THREE.Mesh(geo, mat);
       bolt.position.copy(p1).addScaledVector(diff, 0.5);
       bolt.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), diff.normalize());
@@ -496,9 +496,9 @@ export class RTSRenderer {
       const colorHex = ev.type === 'burrow' ? 0xf97316 : ev.type === 'ability' ? 0x38bdf8 : 0xfbbf24;
       const geo = new THREE.SphereGeometry((ev.scale ?? 1.2) * 0.9, 12, 8);
       const mat = new THREE.MeshBasicMaterial({
-        color: new THREE.Color(colorHex).multiplyScalar(1.6),
+        color: new THREE.Color(colorHex).multiplyScalar(1.1),
         transparent: true,
-        opacity: 0.85,
+        opacity: 0.82,
         wireframe: ev.type === 'ability'
       });
       const m = new THREE.Mesh(geo, mat);
