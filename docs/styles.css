@@ -45,9 +45,11 @@ html, body {
   display: none !important;
 }
 
-/* LOBBY & FACTION SELECT */
+/* LOBBY & FACTION SELECT WITH CANVA SCI-FI BACKDROP */
 #lobby-screen {
-  background: radial-gradient(circle at 20% 10%, #16243d 0%, #080d16 65%);
+  background:
+    linear-gradient(135deg, rgba(4, 9, 18, 0.84) 0%, rgba(8, 16, 30, 0.72) 50%, rgba(6, 10, 20, 0.88) 100%),
+    url('./assets/canva-backdrop.jpg') center center / cover no-repeat fixed;
   padding: 14px 18px;
   gap: 12px;
   overflow-y: auto;
@@ -57,7 +59,7 @@ html, body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid rgba(56, 189, 248, 0.38);
   padding-bottom: 10px;
 }
 
@@ -69,19 +71,21 @@ html, body {
 }
 
 .brand-badge {
-  background: linear-gradient(135deg, #0284c7, #38bdf8);
+  background: linear-gradient(135deg, #06b6d4, #38bdf8, #a855f7);
   color: #03101d;
-  font-weight: 800;
-  padding: 3px 8px;
+  font-weight: 900;
+  padding: 3px 9px;
   border-radius: 4px;
   font-size: 11px;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.55);
 }
 
 .brand h1 {
-  font-size: 26px;
-  letter-spacing: 0.1em;
+  font-size: 27px;
+  letter-spacing: 0.12em;
   color: #f8fafc;
+  text-shadow: 0 0 18px rgba(56, 189, 248, 0.55), 0 2px 6px #000;
 }
 
 .subtitle {
@@ -118,14 +122,16 @@ html, body {
 }
 
 .panel {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  background: rgba(9, 16, 29, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 12px;
   padding: 12px;
   display: flex;
   flex-direction: column;
   min-height: 0;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(125, 211, 252, 0.15);
 }
 
 .panel-title {
@@ -170,8 +176,8 @@ html, body {
 }
 .faction-card.selected {
   border-color: var(--accent);
-  background: rgba(14, 116, 144, 0.25);
-  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.4);
+  background: linear-gradient(135deg, rgba(14, 116, 144, 0.36), rgba(88, 28, 135, 0.24));
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.32), inset 0 0 0 1px rgba(125, 211, 252, 0.35);
 }
 
 .fc-emblem {
@@ -210,10 +216,13 @@ html, body {
 .preview-stage {
   position: relative;
   height: 220px;
-  border-radius: 8px;
+  border-radius: 10px;
   overflow: hidden;
-  background: radial-gradient(circle at center, #1b2a42 0%, #09101a 100%);
-  border: 1px solid rgba(148, 163, 184, 0.2);
+  background:
+    radial-gradient(circle at center, rgba(14, 165, 233, 0.16) 0%, rgba(6, 10, 19, 0.88) 78%),
+    url('./assets/canva-backdrop.jpg') center center / cover no-repeat;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  box-shadow: inset 0 0 28px rgba(56, 189, 248, 0.18);
   margin-bottom: 10px;
   flex-shrink: 0;
 }
@@ -376,10 +385,15 @@ html, body {
   cursor: pointer;
 }
 .btn-primary {
-  background: linear-gradient(135deg, #0284c7, #38bdf8);
+  background: linear-gradient(135deg, #06b6d4, #38bdf8, #818cf8);
   color: #03101d;
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.38);
+  transition: filter 0.15s, box-shadow 0.15s, transform 0.1s;
 }
-.btn-primary:hover { filter: brightness(1.1); }
+.btn-primary:hover {
+  filter: brightness(1.12);
+  box-shadow: 0 0 24px rgba(56, 189, 248, 0.6);
+}
 .btn-lg { padding: 12px 16px; font-size: 14px; letter-spacing: 0.06em; }
 .btn-secondary {
   background: #1e293b;
@@ -479,10 +493,13 @@ html, body {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  background: rgba(8, 15, 28, 0.82);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  border-radius: 10px;
   padding: 6px 12px;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(125, 211, 252, 0.15);
   pointer-events: auto;
 }
 
@@ -624,11 +641,14 @@ html, body {
 
 .hud-panel {
   pointer-events: auto;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  background: rgba(8, 15, 28, 0.82);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 10px;
   padding: 7px;
   overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(125, 211, 252, 0.14);
 }
 
 .minimap-wrap {
@@ -774,15 +794,18 @@ html, body {
   z-index: 30;
 }
 .modal-card {
-  background: var(--panel-solid);
-  border: 1px solid var(--accent);
-  border-radius: 12px;
+  background:
+    linear-gradient(160deg, rgba(8, 16, 30, 0.92), rgba(14, 24, 42, 0.92)),
+    url('./assets/canva-backdrop.jpg') center center / cover no-repeat;
+  border: 1px solid rgba(56, 189, 248, 0.65);
+  border-radius: 14px;
   padding: 24px 32px;
   text-align: center;
   min-width: 340px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  box-shadow: 0 0 40px rgba(56, 189, 248, 0.35);
 }
 .modal-card h2 { font-size: 28px; letter-spacing: 0.08em; }
 .end-stats {
