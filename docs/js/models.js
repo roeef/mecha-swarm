@@ -197,8 +197,8 @@ export function createResourceMesh(type) {
       group.add(chunk);
     }
   } else if (type === 'energy') {
-    const mRing = makeMat(0x162235, 0.85, 0.25, null, 0, 1, true);
-    const mCore = makeMat(0x38d9f5, 0.2, 0.14, 0x00e5ff, 0.65);
+    const mRing = makeMat(0x162235, 0.75, 0.35, null, 0, 1, true);
+    const mCore = makeMat(0x22d3ee, 0.25, 0.2, 0x06b6d4, 0.45);
     const base = new THREE.Mesh(cyl(2.1, 2.55, 0.55, 10), mRing);
     base.position.y = 0.28;
     group.add(base);
@@ -212,13 +212,13 @@ export function createResourceMesh(type) {
     const halo2 = new THREE.Mesh(cyl(1.3, 1.3, 0.12, 16), mCore);
     halo2.position.y = 1.1;
     group.add(halo2);
-    const light = new THREE.PointLight(0x38d9f5, 0.55, 9, 2);
+    const light = new THREE.PointLight(0x22d3ee, 0.4, 8, 2);
     light.position.y = 2.2;
     group.add(light);
   } else {
     // Bio-Quartz crystal cluster
-    const mBase = makeMat(0x231638, 0.7, 0.35, null, 0, 1, true);
-    const mCrys = makeMat(0xe056fd, 0.25, 0.16, 0xd946ef, 0.65);
+    const mBase = makeMat(0x231638, 0.65, 0.4, null, 0, 1, true);
+    const mCrys = makeMat(0xd946ef, 0.25, 0.2, 0xc026d3, 0.45);
     const base = new THREE.Mesh(cyl(1.85, 2.35, 0.5, 6), mBase);
     base.position.y = 0.25;
     group.add(base);
@@ -231,7 +231,7 @@ export function createResourceMesh(type) {
       spire.castShadow = true;
       group.add(spire);
     }
-    const light = new THREE.PointLight(0xe056fd, 0.55, 9, 2);
+    const light = new THREE.PointLight(0xd946ef, 0.4, 8, 2);
     light.position.y = 2.4;
     group.add(light);
   }
@@ -265,9 +265,9 @@ export function createTerrainGroup(mapData) {
     bumpScale: 0.25,
     emissiveMap: tex.emissiveMap,
     emissive: new THREE.Color(0x0ea5e9),
-    emissiveIntensity: 0.18,
-    metalness: 0.55,
-    roughness: 0.58
+    emissiveIntensity: 0.14,
+    metalness: 0.32,
+    roughness: 0.68
   });
   const floor = new THREE.Mesh(floorGeo, floorMat);
   floor.receiveShadow = true;
@@ -285,14 +285,14 @@ export function createTerrainGroup(mapData) {
     { x: 0, z: 0, r: 16, color: 0xe056fd }
   ];
   for (const pad of padCenters) {
-    const ringGeo = new THREE.RingGeometry(pad.r - 0.45, pad.r, 6);
+    const ringGeo = new THREE.RingGeometry(pad.r - 0.35, pad.r, 6);
     ringGeo.rotateX(-Math.PI / 2);
     const ringMat = new THREE.MeshStandardMaterial({
       color: pad.color,
       emissive: pad.color,
-      emissiveIntensity: 0.35,
+      emissiveIntensity: 0.25,
       transparent: true,
-      opacity: 0.45,
+      opacity: 0.35,
       side: THREE.DoubleSide
     });
     const ringMesh = new THREE.Mesh(ringGeo, ringMat);
@@ -359,16 +359,16 @@ export function createUnitMesh(unitDef, faction, teamColorHex) {
   const group = new THREE.Group();
   const scale = unitDef.role === 'apex' ? 1.6 : unitDef.role === 'siege' ? 1.3 : unitDef.role === 'harvester' ? 0.95 : 1.04;
 
-  const pMat = makeMat(faction.palette.primary, 0.82, 0.28, null, 0, 1, true);
-  const sMat = makeMat(faction.palette.secondary, 0.88, 0.32, null, 0, 1, true);
-  const aMat = makeMat(faction.palette.accent, 0.35, 0.22, faction.palette.emissive, 0.55);
-  const teamMat = makeMat(teamColorHex, 0.35, 0.22, teamColorHex, 0.45);
+  const pMat = makeMat(faction.palette.primary, 0.72, 0.36, null, 0, 1, true);
+  const sMat = makeMat(faction.palette.secondary, 0.78, 0.38, null, 0, 1, true);
+  const aMat = makeMat(faction.palette.accent, 0.35, 0.25, faction.palette.emissive, 0.38);
+  const teamMat = makeMat(teamColorHex, 0.35, 0.25, teamColorHex, 0.35);
   const wingMat = new THREE.MeshStandardMaterial({
     color: faction.palette.emissive,
     emissive: faction.palette.emissive,
-    emissiveIntensity: 0.45,
+    emissiveIntensity: 0.35,
     transparent: true,
-    opacity: 0.58,
+    opacity: 0.52,
     side: THREE.DoubleSide
   });
 
@@ -543,10 +543,10 @@ export function createUnitMesh(unitDef, faction, teamColorHex) {
 
 export function createBuildingMesh(def, faction, teamColorHex) {
   const group = new THREE.Group();
-  const pMat = makeMat(faction.palette.primary, 0.82, 0.3, null, 0, 1, true);
-  const sMat = makeMat(faction.palette.secondary, 0.88, 0.34, null, 0, 1, true);
-  const aMat = makeMat(faction.palette.accent, 0.3, 0.2, faction.palette.emissive, 0.55);
-  const teamMat = makeMat(teamColorHex, 0.35, 0.22, teamColorHex, 0.45);
+  const pMat = makeMat(faction.palette.primary, 0.72, 0.38, null, 0, 1, true);
+  const sMat = makeMat(faction.palette.secondary, 0.78, 0.4, null, 0, 1, true);
+  const aMat = makeMat(faction.palette.accent, 0.3, 0.24, faction.palette.emissive, 0.38);
+  const teamMat = makeMat(teamColorHex, 0.35, 0.24, teamColorHex, 0.35);
 
   const r = def.radius;
   const tier = def.tier;
@@ -596,7 +596,7 @@ export function createBuildingMesh(def, faction, teamColorHex) {
     }
 
     // Subtle point light radiating from Main Base
-    const baseLight = new THREE.PointLight(faction.palette.emissive, 0.65, 14, 2);
+    const baseLight = new THREE.PointLight(faction.palette.emissive, 0.45, 11, 2);
     baseLight.position.y = coreH + 1.5;
     struct.add(baseLight);
   } else if (cat === 'offense') {

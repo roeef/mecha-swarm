@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { BUILDING_CATEGORIES, CATEGORY_BY_ID, MAP_SIZE, HALF_MAP, FOG_GRID } from '../shared/constants.js';
 import { FACTIONS_BY_ID, getBuildingDef, getUnitDef } from '../shared/factions.js';
 import { createUnitMesh, createBuildingMesh } from './models.js';
@@ -19,25 +18,19 @@ export class FactionPreview3D {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.2;
+    this.renderer.toneMappingExposure = 1.0;
     this.scene = new THREE.Scene();
-
-    try {
-      const pmrem = new THREE.PMREMGenerator(this.renderer);
-      this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-      pmrem.dispose();
-    } catch {}
 
     this.camera = new THREE.PerspectiveCamera(40, 2, 0.5, 100);
     this.camera.position.set(0, 7.5, 13.5);
     this.camera.lookAt(0, 1.8, 0);
 
     this.scene.add(new THREE.HemisphereLight(0x7dd3fc, 0x0f172a, 0.72));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.15);
+    const sun = new THREE.DirectionalLight(0xffffff, 1.05);
     sun.position.set(8, 16, 10);
     this.scene.add(sun);
 
-    this.rimLight = new THREE.PointLight(0x38bdf8, 2.2, 20, 2);
+    this.rimLight = new THREE.PointLight(0x38bdf8, 1.4, 18, 2);
     this.rimLight.position.set(-4, 5, 4);
     this.scene.add(this.rimLight);
 

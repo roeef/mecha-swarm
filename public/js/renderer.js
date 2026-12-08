@@ -1,9 +1,4 @@
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MAP_SIZE, HALF_MAP, FOG_GRID } from '../shared/constants.js';
 import { FACTIONS_BY_ID, getBuildingDef, getUnitDef } from '../shared/factions.js';
 import {
@@ -34,32 +29,7 @@ export class RTSRenderer {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.92;
-
-    // PBR Metallic Reflections via RoomEnvironment
-    try {
-      const pmrem = new THREE.PMREMGenerator(this.renderer);
-      this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-      pmrem.dispose();
-    } catch {}
-
-    // Post-processing UnrealBloom pipeline
-    this.composer = null;
-    this.bloomPass = null;
-    try {
-      this.composer = new EffectComposer(this.renderer);
-      this.composer.addPass(new RenderPass(this.scene, this.camera));
-      this.bloomPass = new UnrealBloomPass(
-        new THREE.Vector2(window.innerWidth, window.innerHeight),
-        0.14, // strength
-        0.22, // radius
-        0.96  // threshold
-      );
-      this.composer.addPass(this.bloomPass);
-      this.composer.addPass(new OutputPass());
-    } catch {
-      this.composer = null;
-    }
+    this.renderer.toneMappingExposure = 0.95;
 
     this._setupLights();
 
@@ -175,8 +145,6 @@ export class RTSRenderer {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
-    if (this.composer) this.composer.setSize(w, h);
-    if (this.bloomPass) this.bloomPass.setSize(w, h);
     this.overlay.width = w;
     this.overlay.height = h;
   }
@@ -451,11 +419,7 @@ export class RTSRenderer {
       }
     }
 
-    if (this.composer) {
-      this.composer.render();
-    } else {
-      this.renderer.render(this.scene, this.camera);
-    }
+    this.renderer.render(this.scene, this.camera);
     this._renderOverlay2D(snapshot, selectedIds);
   }
 
@@ -486,7 +450,7 @@ export class RTSRenderer {
       // Glowing 3D energy laser/plasma bolt (triggers UnrealBloom glow!)
       const radius = ev.beam ? 0.14 : 0.1;
       const geo = new THREE.CylinderGeometry(radius, radius, len, 6);
-      const mat = new THREE.MeshBasicMaterial({ color: color.clone().multiplyScalar(1.15), transparent: true, opacity: 0.92 });
+      const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 });
       const bolt = new THREE.Mesh(geo, mat);
       bolt.position.copy(p1).addScaledVector(diff, 0.5);
       bolt.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), diff.normalize());
@@ -496,9 +460,9 @@ export class RTSRenderer {
       const colorHex = ev.type === 'burrow' ? 0xf97316 : ev.type === 'ability' ? 0x38bdf8 : 0xfbbf24;
       const geo = new THREE.SphereGeometry((ev.scale ?? 1.2) * 0.9, 12, 8);
       const mat = new THREE.MeshBasicMaterial({
-        color: new THREE.Color(colorHex).multiplyScalar(1.1),
+        color: colorHex,
         transparent: true,
-        opacity: 0.82,
+        opacity: 0.78,
         wireframe: ev.type === 'ability'
       });
       const m = new THREE.Mesh(geo, mat);
