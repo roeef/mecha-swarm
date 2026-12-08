@@ -196,11 +196,24 @@ function testAISkirmishesAllDifficulties() {
     assert.ok(eng.players[0].stats.buildingsBuilt >= 2, `${f0} AI (${diff}) should construct buildings`);
     assert.ok(eng.players[1].stats.buildingsBuilt >= 2, `${f1} AI (${diff}) should construct buildings`);
     if (diff === 'beginner') {
-      assert.equal(eng.players[0].unlockedTier, 1, 'Beginner AI (IQ 60) must stay at Tier 1');
-      assert.equal(eng.players[1].unlockedTier, 1, 'Beginner AI (IQ 60) must stay at Tier 1');
+      assert.equal(eng.players[0].unlockedTier, 1, 'Beginner AI (IQ 70) must stay at Tier 1');
+      assert.equal(eng.players[1].unlockedTier, 1, 'Beginner AI (IQ 70) must stay at Tier 1');
     }
   }
-  console.log('✓ Verified AI skirmishes across all 8 factions and 5 Bot IQ tiers (Beginner/Easy/Normal/Hard/Brutal)');
+
+  // Quantitative check: Brutal (IQ 200) scales economy, buildings & army faster than Beginner (IQ 70)
+  const cmpEng = new GameEngine({ factions: ['swarmers', 'swarmers'], seed: 888, resourceMultipliers: [DIFFICULTIES.beginner.resourceMultiplier, DIFFICULTIES.brutal.resourceMultiplier] });
+  const begAI = new AIController(cmpEng, 0, 'beginner');
+  const bruAI = new AIController(cmpEng, 1, 'brutal');
+  for (let i = 0; i < 600; i++) {
+    cmpEng.step(SIM_DT);
+    begAI.update(SIM_DT);
+    bruAI.update(SIM_DT);
+  }
+  assert.ok(cmpEng.players[1].stats.unitsBuilt > cmpEng.players[0].stats.unitsBuilt, 'Brutal AI must train more units than Beginner AI');
+  assert.ok(cmpEng.players[1].stats.buildingsBuilt >= cmpEng.players[0].stats.buildingsBuilt, 'Brutal AI must expand at least as fast as Beginner AI');
+
+  console.log('✓ Verified AI skirmishes across all 8 factions and 5 strengthened Bot IQ tiers (Beginner/Easy/Normal/Hard/Brutal)');
 }
 
 async function testWebSocketMultiplayer() {
