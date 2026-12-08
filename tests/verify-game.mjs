@@ -205,7 +205,7 @@ function testAISkirmishesAllDifficulties() {
   const cmpEng = new GameEngine({ factions: ['swarmers', 'swarmers'], seed: 888, resourceMultipliers: [DIFFICULTIES.beginner.resourceMultiplier, DIFFICULTIES.brutal.resourceMultiplier] });
   const begAI = new AIController(cmpEng, 0, 'beginner');
   const bruAI = new AIController(cmpEng, 1, 'brutal');
-  for (let i = 0; i < 600; i++) {
+  for (let i = 0; i < 1200; i++) {
     cmpEng.step(SIM_DT);
     begAI.update(SIM_DT);
     bruAI.update(SIM_DT);
