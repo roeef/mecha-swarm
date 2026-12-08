@@ -34,7 +34,7 @@ export class RTSRenderer {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.toneMappingExposure = 1.05;
 
     // PBR Metallic Reflections via RoomEnvironment
     try {
@@ -51,9 +51,9 @@ export class RTSRenderer {
       this.composer.addPass(new RenderPass(this.scene, this.camera));
       this.bloomPass = new UnrealBloomPass(
         new THREE.Vector2(window.innerWidth, window.innerHeight),
-        0.58, // strength
-        0.42, // radius
-        0.72  // threshold
+        0.34, // strength
+        0.32, // radius
+        0.85  // threshold
       );
       this.composer.addPass(this.bloomPass);
       this.composer.addPass(new OutputPass());
