@@ -89,9 +89,9 @@ function getGroundTextures() {
 
       // Albedo plate
       drawHex(actx, cx, cy, r - 2);
-      actx.fillStyle = (col + row) % 3 === 0 ? '#142034' : '#10192b';
+      actx.fillStyle = (col + row) % 3 === 0 ? '#1c2c46' : '#162238';
       actx.fill();
-      actx.strokeStyle = '#223654';
+      actx.strokeStyle = '#2d4a70';
       actx.lineWidth = 2;
       actx.stroke();
 
@@ -179,9 +179,9 @@ function makeMat(color, metalness = 0.78, roughness = 0.28, emissive = null, emi
 export function createResourceMesh(type) {
   const group = new THREE.Group();
   if (type === 'metal') {
-    const m1 = makeMat(0xc8843c, 0.9, 0.24, 0xf59e0b, 0.25, 1, true);
+    const m1 = makeMat(0xc8843c, 0.9, 0.24, 0xf59e0b, 0.35, 1, true);
     const m2 = makeMat(0x64748b, 0.92, 0.22, null, 0, 1, true);
-    const mVein = makeMat(0xffb703, 0.3, 0.2, 0xff9f1c, 0.5);
+    const mVein = makeMat(0xffb703, 0.3, 0.2, 0xff9f1c, 0.75);
     const base = new THREE.Mesh(cyl(2.1, 2.6, 0.65, 6), m2);
     base.position.y = 0.32;
     group.add(base);
@@ -198,7 +198,7 @@ export function createResourceMesh(type) {
     }
   } else if (type === 'energy') {
     const mRing = makeMat(0x162235, 0.75, 0.35, null, 0, 1, true);
-    const mCore = makeMat(0x22d3ee, 0.25, 0.2, 0x06b6d4, 0.45);
+    const mCore = makeMat(0x22d3ee, 0.25, 0.2, 0x06b6d4, 0.8);
     const base = new THREE.Mesh(cyl(2.1, 2.55, 0.55, 10), mRing);
     base.position.y = 0.28;
     group.add(base);
@@ -212,13 +212,13 @@ export function createResourceMesh(type) {
     const halo2 = new THREE.Mesh(cyl(1.3, 1.3, 0.12, 16), mCore);
     halo2.position.y = 1.1;
     group.add(halo2);
-    const light = new THREE.PointLight(0x22d3ee, 0.4, 8, 2);
+    const light = new THREE.PointLight(0x22d3ee, 1.1, 13, 1.8);
     light.position.y = 2.2;
     group.add(light);
   } else {
     // Bio-Quartz crystal cluster
     const mBase = makeMat(0x231638, 0.65, 0.4, null, 0, 1, true);
-    const mCrys = makeMat(0xd946ef, 0.25, 0.2, 0xc026d3, 0.45);
+    const mCrys = makeMat(0xd946ef, 0.25, 0.2, 0xc026d3, 0.8);
     const base = new THREE.Mesh(cyl(1.85, 2.35, 0.5, 6), mBase);
     base.position.y = 0.25;
     group.add(base);
@@ -231,7 +231,7 @@ export function createResourceMesh(type) {
       spire.castShadow = true;
       group.add(spire);
     }
-    const light = new THREE.PointLight(0xd946ef, 0.4, 8, 2);
+    const light = new THREE.PointLight(0xd946ef, 1.1, 13, 1.8);
     light.position.y = 2.4;
     group.add(light);
   }
@@ -265,16 +265,16 @@ export function createTerrainGroup(mapData) {
     bumpScale: 0.25,
     emissiveMap: tex.emissiveMap,
     emissive: new THREE.Color(0x0ea5e9),
-    emissiveIntensity: 0.14,
-    metalness: 0.32,
-    roughness: 0.68
+    emissiveIntensity: 0.28,
+    metalness: 0.28,
+    roughness: 0.62
   });
   const floor = new THREE.Mesh(floorGeo, floorMat);
   floor.receiveShadow = true;
   group.add(floor);
 
   // Subtle holographic grid lines
-  const grid = new THREE.GridHelper(mapData.size, 40, 0x1a3a5c, 0x112033);
+  const grid = new THREE.GridHelper(mapData.size, 40, 0x224b75, 0x162940);
   grid.position.y = 0.07;
   group.add(grid);
 
@@ -285,14 +285,14 @@ export function createTerrainGroup(mapData) {
     { x: 0, z: 0, r: 16, color: 0xe056fd }
   ];
   for (const pad of padCenters) {
-    const ringGeo = new THREE.RingGeometry(pad.r - 0.35, pad.r, 6);
+    const ringGeo = new THREE.RingGeometry(pad.r - 0.4, pad.r, 6);
     ringGeo.rotateX(-Math.PI / 2);
     const ringMat = new THREE.MeshStandardMaterial({
       color: pad.color,
       emissive: pad.color,
-      emissiveIntensity: 0.25,
+      emissiveIntensity: 0.55,
       transparent: true,
-      opacity: 0.35,
+      opacity: 0.55,
       side: THREE.DoubleSide
     });
     const ringMesh = new THREE.Mesh(ringGeo, ringMat);
@@ -301,9 +301,9 @@ export function createTerrainGroup(mapData) {
   }
 
   // Futuristic Monolith Canyon Ridges with subtle neon circuit bands
-  const rockMat = makeMat(0x1f2a3c, 0.72, 0.42, null, 0, 1, true);
-  const bandMat = makeMat(0x0ea5e9, 0.3, 0.2, 0x38bdf8, 0.55);
-  const capMat = makeMat(0x334155, 0.85, 0.32, 0x0284c7, 0.18, 1, true);
+  const rockMat = makeMat(0x233044, 0.7, 0.4, null, 0, 1, true);
+  const bandMat = makeMat(0x0ea5e9, 0.3, 0.2, 0x38bdf8, 0.85);
+  const capMat = makeMat(0x3a4a60, 0.82, 0.32, 0x0284c7, 0.28, 1, true);
   for (const obs of mapData.obstacles) {
     const og = new THREE.Group();
     og.position.set(obs.x, 0, obs.z);
@@ -361,14 +361,14 @@ export function createUnitMesh(unitDef, faction, teamColorHex) {
 
   const pMat = makeMat(faction.palette.primary, 0.72, 0.36, null, 0, 1, true);
   const sMat = makeMat(faction.palette.secondary, 0.78, 0.38, null, 0, 1, true);
-  const aMat = makeMat(faction.palette.accent, 0.35, 0.25, faction.palette.emissive, 0.38);
-  const teamMat = makeMat(teamColorHex, 0.35, 0.25, teamColorHex, 0.35);
+  const aMat = makeMat(faction.palette.accent, 0.35, 0.22, faction.palette.emissive, 0.72);
+  const teamMat = makeMat(teamColorHex, 0.35, 0.24, teamColorHex, 0.62);
   const wingMat = new THREE.MeshStandardMaterial({
     color: faction.palette.emissive,
     emissive: faction.palette.emissive,
-    emissiveIntensity: 0.35,
+    emissiveIntensity: 0.65,
     transparent: true,
-    opacity: 0.52,
+    opacity: 0.6,
     side: THREE.DoubleSide
   });
 
@@ -545,8 +545,8 @@ export function createBuildingMesh(def, faction, teamColorHex) {
   const group = new THREE.Group();
   const pMat = makeMat(faction.palette.primary, 0.72, 0.38, null, 0, 1, true);
   const sMat = makeMat(faction.palette.secondary, 0.78, 0.4, null, 0, 1, true);
-  const aMat = makeMat(faction.palette.accent, 0.3, 0.24, faction.palette.emissive, 0.38);
-  const teamMat = makeMat(teamColorHex, 0.35, 0.24, teamColorHex, 0.35);
+  const aMat = makeMat(faction.palette.accent, 0.3, 0.22, faction.palette.emissive, 0.72);
+  const teamMat = makeMat(teamColorHex, 0.35, 0.24, teamColorHex, 0.62);
 
   const r = def.radius;
   const tier = def.tier;
@@ -595,8 +595,8 @@ export function createBuildingMesh(def, faction, teamColorHex) {
       struct.add(fin);
     }
 
-    // Subtle point light radiating from Main Base
-    const baseLight = new THREE.PointLight(faction.palette.emissive, 0.45, 11, 2);
+    // Soft colored light pool radiating from Main Base
+    const baseLight = new THREE.PointLight(faction.palette.emissive, 1.35, 18, 1.8);
     baseLight.position.y = coreH + 1.5;
     struct.add(baseLight);
   } else if (cat === 'offense') {
@@ -695,7 +695,7 @@ export function createBuildingMesh(def, faction, teamColorHex) {
     spire.name = 'spinTop';
     struct.add(spire);
 
-    const abLight = new THREE.PointLight(faction.palette.emissive, 0.5, 11, 2);
+    const abLight = new THREE.PointLight(faction.palette.emissive, 1.0, 14, 1.8);
     abLight.position.y = 4.2 + tier * 0.7;
     struct.add(abLight);
   }

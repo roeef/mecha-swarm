@@ -8,7 +8,7 @@ import {
   createBuildingMesh,
   animateUnitMesh,
   animateBuildingMesh
-} from './models.js?v=7';
+} from './models.js?v=8';
 
 const TEAM_COLORS = [0x38bdf8, 0xf43f5e];
 
@@ -29,7 +29,7 @@ export class RTSRenderer {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.95;
+    this.renderer.toneMappingExposure = 1.12;
 
     this._setupLights();
 
@@ -68,10 +68,10 @@ export class RTSRenderer {
   }
 
   _setupLights() {
-    const hemi = new THREE.HemisphereLight(0x6495c4, 0x0b1120, 0.52);
+    const hemi = new THREE.HemisphereLight(0x8ec5ff, 0x1b2840, 0.85);
     this.scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight(0xe0f2fe, 0.95);
+    const sun = new THREE.DirectionalLight(0xe0f2fe, 1.28);
     sun.position.set(65, 115, 45);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
@@ -84,11 +84,11 @@ export class RTSRenderer {
     sun.shadow.camera.bottom = -d;
     this.scene.add(sun);
 
-    const cyanRim = new THREE.DirectionalLight(0x38bdf8, 0.28);
+    const cyanRim = new THREE.DirectionalLight(0x38bdf8, 0.42);
     cyanRim.position.set(-75, 45, -65);
     this.scene.add(cyanRim);
 
-    const magentaRim = new THREE.DirectionalLight(0xd946ef, 0.18);
+    const magentaRim = new THREE.DirectionalLight(0xd946ef, 0.26);
     magentaRim.position.set(70, 35, -70);
     this.scene.add(magentaRim);
   }
