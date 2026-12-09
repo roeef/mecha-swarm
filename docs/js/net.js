@@ -1,6 +1,6 @@
-import { GameEngine } from '../shared/engine.js';
-import { SIM_HZ, SIM_DT } from '../shared/constants.js';
-import { FACTIONS_BY_ID } from '../shared/factions.js';
+import { GameEngine } from '../shared/engine.js?v=10';
+import { SIM_HZ, SIM_DT } from '../shared/constants.js?v=10';
+import { FACTIONS_BY_ID } from '../shared/factions.js?v=10';
 
 const PEER_PREFIX = 'mechaswarm-room-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

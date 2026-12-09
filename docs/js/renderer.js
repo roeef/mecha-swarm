@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { MAP_SIZE, HALF_MAP, FOG_GRID } from '../shared/constants.js';
-import { FACTIONS_BY_ID, getBuildingDef, getUnitDef } from '../shared/factions.js';
+import { MAP_SIZE, HALF_MAP, FOG_GRID } from '../shared/constants.js?v=10';
+import { FACTIONS_BY_ID, getBuildingDef, getUnitDef } from '../shared/factions.js?v=10';
 import {
   createTerrainGroup,
   createResourceMesh,
@@ -8,7 +8,7 @@ import {
   createBuildingMesh,
   animateUnitMesh,
   animateBuildingMesh
-} from './models.js?v=9';
+} from './models.js?v=10';
 
 const TEAM_COLORS = [0x38bdf8, 0xf43f5e];
 

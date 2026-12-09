@@ -1,11 +1,11 @@
-import { BUILDING_CATEGORIES, DIFFICULTIES, MAP_SIZE, HALF_MAP, SIM_DT } from '../shared/constants.js';
-import { FACTION_LIST, FACTIONS_BY_ID, getBuildingDef } from '../shared/factions.js';
-import { GameEngine } from '../shared/engine.js';
-import { AIController } from '../shared/ai.js';
-import { RTSRenderer } from './renderer.js?v=9';
-import { FactionPreview3D, GameHUD } from './hud.js?v=9';
-import { PeerMultiplayer } from './net.js?v=9';
-import { sound } from './audio.js?v=9';
+import { BUILDING_CATEGORIES, DIFFICULTIES, MAP_SIZE, HALF_MAP, SIM_DT } from '../shared/constants.js?v=10';
+import { FACTION_LIST, FACTIONS_BY_ID, getBuildingDef } from '../shared/factions.js?v=10';
+import { GameEngine } from '../shared/engine.js?v=10';
+import { AIController } from '../shared/ai.js?v=10';
+import { RTSRenderer } from './renderer.js?v=10';
+import { FactionPreview3D, GameHUD } from './hud.js?v=10';
+import { PeerMultiplayer } from './net.js?v=10';
+import { sound } from './audio.js?v=10';
 
 // App state
 let selectedFactionId = 'swarmers';

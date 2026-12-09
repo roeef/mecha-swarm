@@ -1,4 +1,4 @@
-import { MAP_SIZE, HALF_MAP } from './constants.js';
+import { MAP_SIZE, HALF_MAP } from './constants.js?v=10';
 
 export function mulberry32(seed) {
   let a = seed >>> 0;

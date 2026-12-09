@@ -1,6 +1,6 @@
-import { DIFFICULTIES, RESOURCES } from './constants.js';
-import { FACTIONS_BY_ID } from './factions.js';
-import { findNearestOpenPoint } from './map.js';
+import { DIFFICULTIES, RESOURCES } from './constants.js?v=10';
+import { FACTIONS_BY_ID } from './factions.js?v=10';
+import { findNearestOpenPoint } from './map.js?v=10';
 
 export class AIController {
   constructor(engine, playerId, difficultyId = 'normal') {
