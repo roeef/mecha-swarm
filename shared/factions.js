@@ -1,4 +1,4 @@
-import { BUILDING_CATEGORIES } from './constants.js?v=10';
+import { BUILDING_CATEGORIES } from './constants.js?v=11';
 
 function c(metal, energy = 0, crystal = 0) {
   return { metal, energy, crystal };
@@ -756,7 +756,7 @@ const RAW_FACTIONS = [
         targeting: 'point',
         radius: 11,
         duration: 9,
-        desc: 'מדביק רובוטי אויב באזור ומקצץ מהירות ונזק למשך 9 שניות.'
+        desc: 'מדביק Biobots של האויב באזור ומקצץ מהירות ונזק למשך 9 שניות.'
       },
       {
         id: 'pa_ab2',
@@ -833,7 +833,7 @@ const RAW_FACTIONS = [
       { id: 'pa_flea', name: 'Virus Flea', tier: 1, role: 'combat', rig: 'tick', cost: c(65, 25, 10), controlCost: 1, hp: 96, armor: 1, speed: 9.8, damage: 13, range: 11, fireRate: 1.3, virusDebuff: true, buildTime: 4.3, sight: 16, desc: 'מדביק מטרות בווירוס המקצץ מהירות וכוח אש.' },
       { id: 'pa_flak', name: 'Sky-Leech AA', tier: 2, role: 'antiair', rig: 'mosquito', cost: c(105, 65, 30), controlCost: 2, hp: 145, armor: 1, speed: 10.2, isAir: true, damage: 15, range: 20, fireRate: 1.6, aaMultiplier: 2.4, detectorRange: 22, lifeSteal: 0.25, buildTime: 5.8, sight: 22, desc: 'צייד נ"מ מעופף עם אופטיקת גילוי.' },
       { id: 'pa_leech', name: 'Vampiric Tick-Tank', tier: 2, role: 'combat', rig: 'tick', cost: c(125, 70, 40), controlCost: 2, hp: 205, armor: 3, speed: 7.8, damage: 22, range: 13, fireRate: 1.2, lifeSteal: 0.45, virusDebuff: true, buildTime: 6.4, sight: 18, desc: 'משמר עצמו בלב הקרב באמצעות שאיבה אינטנסיבית.' },
-      { id: 'pa_hijacker', name: 'Mind-Hijack Parasite', tier: 3, role: 'specialist', rig: 'mosquito', cost: c(175, 120, 85), controlCost: 3, hp: 220, armor: 2, speed: 9.2, damage: 18, range: 16, fireRate: 1.1, canHijack: true, lifeSteal: 0.35, buildTime: 8.5, sight: 21, desc: 'מתביית על רובוטי אויב ומשתלט עליהם לצד שלך.' },
+      { id: 'pa_hijacker', name: 'Mind-Hijack Parasite', tier: 3, role: 'specialist', rig: 'mosquito', cost: c(175, 120, 85), controlCost: 3, hp: 220, armor: 2, speed: 9.2, damage: 18, range: 16, fireRate: 1.1, canHijack: true, lifeSteal: 0.35, buildTime: 8.5, sight: 21, desc: 'מתביית על Biobots של האויב ומשתלט עליהם לצד שלך.' },
       { id: 'pa_queen', name: 'Crimson Overlord', tier: 3, role: 'apex', rig: 'tick', cost: c(255, 180, 130), controlCost: 4, hp: 460, armor: 4, speed: 8.6, damage: 38, range: 16, fireRate: 1.4, aoeRadius: 3.0, lifeSteal: 0.45, virusDebuff: true, canHijack: true, detectorRange: 22, buildTime: 11.2, sight: 23, desc: 'שליט-על טפילי השואב מחלקות שלמות ומשתלט על מטרות עילית.' }
     ]
   },
@@ -968,7 +968,7 @@ const RAW_FACTIONS = [
     strengths: [
       'עמידות קיצונית ויכולת הישרדות בקרבות התשה',
       'יחידות מושמדות משחררות ענני חומצה רעילים הפוגעים באויבים',
-      'ממחזרים שרידי רובוטים בשדה הקרב ליצירת משאבים או יחידות מאולתרות'
+      'ממחזרים שרידי Biobots בשדה הקרב ליצירת משאבים או יחידות מאולתרות'
     ],
     weaknesses: [
       'טווח נשק קצר יותר ודיוק נמוך יחסית',

@@ -1,6 +1,6 @@
-import { DIFFICULTIES, RESOURCES } from './constants.js?v=10';
-import { FACTIONS_BY_ID } from './factions.js?v=10';
-import { findNearestOpenPoint } from './map.js?v=10';
+import { DIFFICULTIES, RESOURCES } from './constants.js?v=11';
+import { FACTIONS_BY_ID } from './factions.js?v=11';
+import { findNearestOpenPoint } from './map.js?v=11';
 
 export class AIController {
   constructor(engine, playerId, difficultyId = 'normal') {
@@ -52,17 +52,23 @@ export class AIController {
       }
 
       // Build distant expansion bases & fortify them
-      this._manageExpansions(p, faction, myBuildings, myBases, homeSpawn);
+      const savingForExpansion = this._manageExpansions(p, faction, myBuildings, myBases, homeSpawn);
 
       // Core infrastructure at home & forward bases
-      this._manageInfrastructure(p, enemy, faction, myBuildings, myBases, mainBase, homeSpawn);
+      this._manageInfrastructure(p, enemy, faction, myBuildings, myBases, mainBase, homeSpawn, savingForExpansion);
+
+      // 3. Research tech progression & combat upgrades
+      this._manageResearch(p, faction, myBuildings);
+
+      // 4. Train harvesters & combat army across ALL factories (including forward expansion factories)
+      this._manageProduction(p, enemy, faction, myBuildings, myUnits, myBases, savingForExpansion);
+    } else {
+      // 3. Research tech progression & combat upgrades
+      this._manageResearch(p, faction, myBuildings);
+
+      // 4. Train harvesters & combat army across ALL factories (including forward expansion factories)
+      this._manageProduction(p, enemy, faction, myBuildings, myUnits, myBases, false);
     }
-
-    // 3. Research tech progression & combat upgrades
-    this._manageResearch(p, faction, myBuildings);
-
-    // 4. Train harvesters & combat army across ALL factories (including forward expansion factories)
-    this._manageProduction(p, enemy, faction, myBuildings, myUnits, myBases);
 
     // 5. Combat micro: bunkers, retreat-to-repair, flanking from distant bases, raids & waves
     this._manageCombat(p, faction, myBuildings, myUnits, myBases, mainBase, homeSpawn);
@@ -118,13 +124,13 @@ export class AIController {
 
   _manageExpansions(p, faction, myBuildings, myBases, homeSpawn) {
     const targetBases = this.difficulty.targetBases ?? 1;
-    if (targetBases <= 1) return;
+    if (targetBases <= 1) return false;
 
     const hasFactory = myBuildings.some((b) => b.completed && b.category === 'production');
     const buildingExpansion = myBases.some((b) => !b.completed);
     const readyTime = (this.difficulty.microLevel ?? 0) >= 0.85 ? 24 : 40;
-    if (!hasFactory || buildingExpansion || myBases.length >= targetBases) return;
-    if (this.engine.time < readyTime && p.resources.metal < 380) return;
+    if (!hasFactory || buildingExpansion || myBases.length >= targetBases) return false;
+    if (this.engine.time < readyTime && p.resources.metal < 380) return false;
 
     const sites = this.engine.map.expansions?.[this.playerId] ?? [];
     // Choose an unoccupied distant expansion site (preferring 'forward' on 2nd/3rd base so attacks come from afar!)
@@ -133,24 +139,33 @@ export class AIController {
       return score(a) - score(b);
     });
 
-    const maxTier = this.difficulty.maxTier ?? 3;
-    const baseTier = Math.min(p.unlockedTier, maxTier, 2);
-    const baseDef = faction.buildingsByCategory.base[baseTier - 1];
-    if (!this.engine.canAfford(p, baseDef.cost) || p.controlUsed + baseDef.controlCost > p.controlMax) return;
-
-    for (const site of orderedSites) {
+    const validSites = orderedSites.filter((site) => {
       const occupied = myBases.some((b) => Math.hypot(b.x - site.x, b.z - site.z) < 26);
-      if (occupied) continue;
+      if (occupied) return false;
       const enemyTooClose = this.engine.buildings.some((b) => b.playerId !== this.playerId && Math.hypot(b.x - site.x, b.z - site.z) < 16);
-      if (enemyTooClose) continue;
+      return !enemyTooClose;
+    });
+    if (validSites.length === 0) return false;
 
+    const maxTier = this.difficulty.maxTier ?? 3;
+    const t2BaseDef = faction.buildingsByCategory.base[1];
+    const baseDef =
+      p.unlockedTier >= 2 && maxTier >= 2 && t2BaseDef && this.engine.canAfford(p, t2BaseDef.cost)
+        ? t2BaseDef
+        : faction.buildingsByCategory.base[0];
+
+    if (!this.engine.canAfford(p, baseDef.cost)) return true;
+    if (p.controlUsed + baseDef.controlCost > p.controlMax) return false;
+
+    for (const site of validSites) {
       if (this._tryBuildNear(site.x, site.z, baseDef, 0, 12)) {
-        return;
+        return false;
       }
     }
+    return false;
   }
 
-  _manageInfrastructure(p, enemy, faction, myBuildings, myBases, mainBase, homeSpawn) {
+  _manageInfrastructure(p, enemy, faction, myBuildings, myBases, mainBase, homeSpawn, savingForExpansion = false) {
     const countCat = (cat, minTier = 1) =>
       myBuildings.filter((b) => b.category === cat && b.tier >= minTier).length;
 
@@ -173,6 +188,8 @@ export class AIController {
     if (techLabs === 0) {
       this._tryBuildNear(mainBase.x, mainBase.z, faction.buildingsByCategory.tech[0], 11, 21);
     }
+
+    if (savingForExpansion) return;
 
     // 3. Fortify and place a Forward Factory at each distant expansion base!
     const expBases = myBases.filter((b) => b.completed && Math.hypot(b.x - homeSpawn.x, b.z - homeSpawn.z) > 35);
@@ -276,7 +293,7 @@ export class AIController {
     }
   }
 
-  _manageProduction(p, enemy, faction, myBuildings, myUnits, myBases) {
+  _manageProduction(p, enemy, faction, myBuildings, myUnits, myBases, savingForExpansion = false) {
     const maxQueue = this.difficulty.microLevel >= 0.8 ? 3 : 2;
     const factories = myBuildings.filter((b) => b.completed && b.category === 'production' && b.queue.length < maxQueue);
     if (factories.length === 0) return;
@@ -311,6 +328,8 @@ export class AIController {
         if (res.ok && harvFac.queue.length >= maxQueue) busyFacs.add(harvFac.id);
       }
     }
+
+    if (savingForExpansion && myUnits.filter((u) => u.role !== 'harvester').length >= 3) return;
 
     // Train combat units across ALL factories simultaneously
     const combatUnits = faction.units.filter((u) => u.role !== 'harvester' && u.tier <= p.unlockedTier);

@@ -1,11 +1,11 @@
-import { BUILDING_CATEGORIES, DIFFICULTIES, MAP_SIZE, HALF_MAP, SIM_DT } from '../shared/constants.js?v=10';
-import { FACTION_LIST, FACTIONS_BY_ID, getBuildingDef } from '../shared/factions.js?v=10';
-import { GameEngine } from '../shared/engine.js?v=10';
-import { AIController } from '../shared/ai.js?v=10';
-import { RTSRenderer } from './renderer.js?v=10';
-import { FactionPreview3D, GameHUD } from './hud.js?v=10';
-import { PeerMultiplayer } from './net.js?v=10';
-import { sound } from './audio.js?v=10';
+import { BUILDING_CATEGORIES, DIFFICULTIES, MAP_SIZE, HALF_MAP, SIM_DT } from '../shared/constants.js?v=11';
+import { FACTION_LIST, FACTIONS_BY_ID, getBuildingDef } from '../shared/factions.js?v=11';
+import { GameEngine } from '../shared/engine.js?v=11';
+import { AIController } from '../shared/ai.js?v=11';
+import { RTSRenderer } from './renderer.js?v=11';
+import { FactionPreview3D, GameHUD } from './hud.js?v=11';
+import { PeerMultiplayer } from './net.js?v=11';
+import { sound } from './audio.js?v=11';
 
 // App state
 let selectedFactionId = 'swarmers';
@@ -266,7 +266,7 @@ function selectFaction(factionId) {
   if (factionId === 'random') {
     document.getElementById('preview-faction-title').textContent = '🎲 פלג אקראי (Random)';
     document.getElementById('preview-faction-playstyle').textContent = 'המערכת תגריל עבורך פלג מפתיע בתחילת הקרב';
-    document.getElementById('faction-visual-desc').textContent = 'בחירה זו בוחרת באופן אקראי אחד מ-8 פלגי החרקים הרובוטיים בכל קרב חדש (גם מול בוטים וגם באונליין).';
+    document.getElementById('faction-visual-desc').textContent = 'בחירה זו בוחרת באופן אקראי אחד מ-8 פלגי ה-Biobots בכל קרב חדש (גם מול בוטים וגם באונליין).';
     document.getElementById('faction-strengths').innerHTML = '<li>מבחן שליטה אמיתי בכל 8 הפלגים</li><li>היריב לא יכול לחזות את האסטרטגיה שלך מראש</li>';
     document.getElementById('faction-weaknesses').innerHTML = '<li>דורש הסתגלות מהירה לחוזקות ולחולשות של הפלג שהוגרל</li>';
     document.getElementById('faction-passive-name').textContent = 'Mystery Protocol';

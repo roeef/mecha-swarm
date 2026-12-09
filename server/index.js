@@ -413,6 +413,6 @@ export function createServer(port = Number(process.env.PORT ?? 3000)) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const srv = createServer();
   srv.start().then((actualPort) => {
-    console.log(`MECHA-SWARM server running at http://localhost:${actualPort}`);
+    console.log(`מלחמת Biobots server running at http://localhost:${actualPort}`);
   });
 }
