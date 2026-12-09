@@ -18,6 +18,22 @@ export function generateMap(seed = 1337) {
     { playerId: 1, x: 70, z: 70 }
   ];
 
+  // Symmetrical expansion coordinates near outer mineral clusters
+  const expansions = {
+    0: [
+      { x: -64, z: -26, kind: 'natural' },
+      { x: -44, z: 58, kind: 'forward' },
+      { x: -20, z: -64, kind: 'natural' },
+      { x: 44, z: -58, kind: 'proxy' }
+    ],
+    1: [
+      { x: 64, z: 26, kind: 'natural' },
+      { x: 44, z: -58, kind: 'forward' },
+      { x: 20, z: 64, kind: 'natural' },
+      { x: -44, z: 58, kind: 'proxy' }
+    ]
+  };
+
   // Symmetrical canyon ridges / rock walls creating chokepoints that air & burrowed units bypass
   const obstacles = [
     // Inner flank walls around center arena
@@ -104,6 +120,7 @@ export function generateMap(seed = 1337) {
     size: MAP_SIZE,
     halfSize: HALF_MAP,
     spawns,
+    expansions,
     obstacles,
     resources
   };

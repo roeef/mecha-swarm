@@ -2,10 +2,10 @@ import { BUILDING_CATEGORIES, DIFFICULTIES, MAP_SIZE, HALF_MAP, SIM_DT } from '.
 import { FACTION_LIST, FACTIONS_BY_ID, getBuildingDef } from '../shared/factions.js';
 import { GameEngine } from '../shared/engine.js';
 import { AIController } from '../shared/ai.js';
-import { RTSRenderer } from './renderer.js?v=8';
-import { FactionPreview3D, GameHUD } from './hud.js?v=8';
-import { PeerMultiplayer } from './net.js?v=8';
-import { sound } from './audio.js?v=8';
+import { RTSRenderer } from './renderer.js?v=9';
+import { FactionPreview3D, GameHUD } from './hud.js?v=9';
+import { PeerMultiplayer } from './net.js?v=9';
+import { sound } from './audio.js?v=9';
 
 // App state
 let selectedFactionId = 'swarmers';
@@ -163,14 +163,32 @@ function switchLobbyMode(mode) {
   document.getElementById('multiplayer-panel').classList.toggle('active', mode === 'multiplayer');
 }
 
+function resolveRandomFaction(excludeId = null) {
+  const pool = excludeId && FACTION_LIST.length > 1 ? FACTION_LIST.filter((f) => f.id !== excludeId) : FACTION_LIST;
+  return pool[Math.floor(Math.random() * pool.length)].id;
+}
+
+function resolvePlayerFaction() {
+  return selectedFactionId === 'random' ? resolveRandomFaction() : selectedFactionId;
+}
+
 function initLobbyUI() {
   const cardsEl = document.getElementById('faction-cards');
-  const aiSelect = document.getElementById('ai-faction-select');
 
-  const randOpt = document.createElement('option');
-  randOpt.value = 'random';
-  randOpt.textContent = '🎲 פלג אקראי';
-  aiSelect.appendChild(randOpt);
+  // Special Random Faction card for the player
+  const randCard = document.createElement('div');
+  randCard.className = 'faction-card';
+  randCard.dataset.fid = 'random';
+  randCard.innerHTML = `
+    <div class="fc-emblem" style="border: 1px solid #c084fc">🎲</div>
+    <div class="fc-info">
+      <div class="fc-name">פלג אקראי (Random)</div>
+      <div class="fc-species">בחירה אקראית מבין 8 הפלגים</div>
+      <div class="fc-play">הפתעה טקטית בכל קרב</div>
+    </div>
+  `;
+  randCard.addEventListener('click', () => selectFaction('random'));
+  cardsEl.appendChild(randCard);
 
   for (const f of FACTION_LIST) {
     const card = document.createElement('div');
@@ -186,12 +204,6 @@ function initLobbyUI() {
     `;
     card.addEventListener('click', () => selectFaction(f.id));
     cardsEl.appendChild(card);
-
-    const opt = document.createElement('option');
-    opt.value = f.id;
-    opt.textContent = `${f.emblem} ${f.name} (${f.playstyle})`;
-    if (f.id === 'ironclads') opt.selected = true;
-    aiSelect.appendChild(opt);
   }
 
   // Render 5 Bot Intelligence (IQ) cards
@@ -241,7 +253,7 @@ function initLobbyUI() {
     switchLobbyMode('multiplayer');
     document.getElementById('join-code-input').value = code;
     const playerName = document.getElementById('player-name-input').value.trim() || 'Commander 2';
-    peerNet.joinRoom(code, playerName, selectedFactionId);
+    peerNet.joinRoom(code, playerName, resolvePlayerFaction());
   }
 }
 
@@ -250,6 +262,23 @@ function selectFaction(factionId) {
   document.querySelectorAll('.faction-card').forEach((c) => {
     c.classList.toggle('selected', c.dataset.fid === factionId);
   });
+
+  if (factionId === 'random') {
+    document.getElementById('preview-faction-title').textContent = '🎲 פלג אקראי (Random)';
+    document.getElementById('preview-faction-playstyle').textContent = 'המערכת תגריל עבורך פלג מפתיע בתחילת הקרב';
+    document.getElementById('faction-visual-desc').textContent = 'בחירה זו בוחרת באופן אקראי אחד מ-8 פלגי החרקים הרובוטיים בכל קרב חדש (גם מול בוטים וגם באונליין).';
+    document.getElementById('faction-strengths').innerHTML = '<li>מבחן שליטה אמיתי בכל 8 הפלגים</li><li>היריב לא יכול לחזות את האסטרטגיה שלך מראש</li>';
+    document.getElementById('faction-weaknesses').innerHTML = '<li>דורש הסתגלות מהירה לחוזקות ולחולשות של הפלג שהוגרל</li>';
+    document.getElementById('faction-passive-name').textContent = 'Mystery Protocol';
+    document.getElementById('faction-passive-desc').textContent = 'הפלג, המבנים והיכולות מתגלים ברגע שהקרב מתחיל.';
+    document.getElementById('faction-buildings-catalog').innerHTML = '<div class="cat-card"><h5>27 מבנים (9×3)</h5><div class="cat-item">יוגרלו בהתאם לפלג שייבחר עבורך בתחילת הקרב.</div></div>';
+    document.getElementById('faction-units-catalog').innerHTML = '<div class="cat-card"><h5>יחידות ויכולות</h5><div class="cat-item">7 יחידות, 3 יכולות ו-6 מחקרים ייחודיים ייפתחו עם תחילת הקרב.</div></div>';
+    const sample = FACTION_LIST[Math.floor(Math.random() * FACTION_LIST.length)];
+    preview3D.showFaction(sample.id);
+    peerNet.updateFaction(resolvePlayerFaction());
+    return;
+  }
+
   const f = FACTIONS_BY_ID[factionId];
   document.getElementById('preview-faction-title').textContent = `${f.emblem} ${f.name}`;
   document.getElementById('preview-faction-playstyle').textContent = `${f.species} • ${f.playstyle}`;
@@ -290,22 +319,19 @@ function selectFaction(factionId) {
   peerNet.updateFaction(factionId);
 }
 
-// Start Skirmish vs AI
+// Start Skirmish vs AI (AI faction is ALWAYS random!)
 document.getElementById('btn-start-skirmish').addEventListener('click', () => {
   sound.click();
   const playerName = document.getElementById('player-name-input').value.trim() || 'Commander';
-  let aiFaction = document.getElementById('ai-faction-select').value;
-  if (aiFaction === 'random') {
-    const others = FACTION_LIST.filter((f) => f.id !== selectedFactionId);
-    aiFaction = others[Math.floor(Math.random() * others.length)].id;
-  }
+  const myFaction = resolvePlayerFaction();
+  const aiFaction = resolveRandomFaction();
   const diffObj = DIFFICULTIES[selectedDifficultyId] ?? DIFFICULTIES.normal;
 
   matchMode = 'skirmish';
   localPlayerId = 0;
   engine = new GameEngine({
-    factions: [selectedFactionId, aiFaction],
-    names: [playerName, `${FACTIONS_BY_ID[aiFaction].name} (${diffObj.name})`],
+    factions: [myFaction, aiFaction],
+    names: [playerName, `מפקד AI (${diffObj.name})`],
     resourceMultipliers: [1, diffObj.resourceMultiplier]
   });
   aiBot = new AIController(engine, 1, diffObj.id);
@@ -320,7 +346,7 @@ document.getElementById('btn-create-lobby').addEventListener('click', () => {
   sound.click();
   setMpError('');
   const playerName = document.getElementById('player-name-input').value.trim() || 'Commander 1';
-  peerNet.createRoom(playerName, selectedFactionId);
+  peerNet.createRoom(playerName, resolvePlayerFaction());
 });
 
 document.getElementById('btn-join-code').addEventListener('click', () => {
@@ -328,7 +354,7 @@ document.getElementById('btn-join-code').addEventListener('click', () => {
   setMpError('');
   const code = document.getElementById('join-code-input').value.trim();
   const playerName = document.getElementById('player-name-input').value.trim() || 'Commander 2';
-  peerNet.joinRoom(code, playerName, selectedFactionId);
+  peerNet.joinRoom(code, playerName, resolvePlayerFaction());
 });
 
 document.getElementById('btn-leave-lobby').addEventListener('click', () => {

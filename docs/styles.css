@@ -377,6 +377,16 @@ html, body {
   font-size: 13px;
 }
 
+.locked-random-box {
+  background: rgba(88, 28, 135, 0.24);
+  border: 1px solid rgba(192, 132, 252, 0.45);
+  color: #e9d5ff;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .btn-primary, .btn-secondary, .btn-danger-sm {
   border: none;
   border-radius: 6px;

@@ -8,7 +8,7 @@ import {
   createBuildingMesh,
   animateUnitMesh,
   animateBuildingMesh
-} from './models.js?v=8';
+} from './models.js?v=9';
 
 const TEAM_COLORS = [0x38bdf8, 0xf43f5e];
 

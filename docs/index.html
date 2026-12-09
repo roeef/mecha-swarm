@@ -88,10 +88,10 @@
             <span>שם מפקד</span>
             <input id="player-name-input" type="text" value="Commander" maxlength="20" />
           </label>
-          <label class="field">
+          <div class="field">
             <span>פלג היריב</span>
-            <select id="ai-faction-select"></select>
-          </label>
+            <div id="ai-random-badge" class="locked-random-box">🎲 אקראי תמיד (סודי — יתגלה בקרב!)</div>
+          </div>
           <div class="field">
             <span>רמת חוכמת הבוט (IQ)</span>
             <div id="bot-iq-cards" class="bot-iq-cards"></div>
@@ -270,6 +270,6 @@
   </div>
 
   <script src="./vendor/peerjs/peerjs.min.js"></script>
-  <script type="module" src="./js/main.js?v=8"></script>
+  <script type="module" src="./js/main.js?v=9"></script>
 </body>
 </html>

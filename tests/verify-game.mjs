@@ -201,17 +201,21 @@ function testAISkirmishesAllDifficulties() {
     }
   }
 
-  // Quantitative check: Brutal (IQ 200) scales economy, buildings & army faster than Beginner (IQ 70)
+  // Quantitative check: Brutal (IQ 220) expands with a distant 2nd Main Base & builds a stronger army than Beginner (IQ 75)
   const cmpEng = new GameEngine({ factions: ['swarmers', 'swarmers'], seed: 888, resourceMultipliers: [DIFFICULTIES.beginner.resourceMultiplier, DIFFICULTIES.brutal.resourceMultiplier] });
   const begAI = new AIController(cmpEng, 0, 'beginner');
   const bruAI = new AIController(cmpEng, 1, 'brutal');
-  for (let i = 0; i < 1200; i++) {
+  for (let i = 0; i < 1400; i++) {
     cmpEng.step(SIM_DT);
     begAI.update(SIM_DT);
     bruAI.update(SIM_DT);
   }
+  const bruSpawn = cmpEng.map.spawns[1];
+  const bruBases = cmpEng.buildings.filter((b) => b.playerId === 1 && b.category === 'base');
+  const hasDistantExpansion = bruBases.some((b) => Math.hypot(b.x - bruSpawn.x, b.z - bruSpawn.z) > 35);
+  assert.ok(hasDistantExpansion, 'Brutal AI must construct a distant expansion Main Base (>35 units from spawn)');
   assert.ok(cmpEng.players[1].stats.unitsBuilt > cmpEng.players[0].stats.unitsBuilt, 'Brutal AI must train more units than Beginner AI');
-  assert.ok(cmpEng.players[1].stats.buildingsBuilt >= cmpEng.players[0].stats.buildingsBuilt, 'Brutal AI must expand at least as fast as Beginner AI');
+  assert.ok(cmpEng.players[1].stats.buildingsBuilt > cmpEng.players[0].stats.buildingsBuilt, 'Brutal AI must expand more buildings than Beginner AI');
 
   console.log('✓ Verified AI skirmishes across all 8 factions and 5 strengthened Bot IQ tiers (Beginner/Easy/Normal/Hard/Brutal)');
 }
