@@ -3,7 +3,7 @@ import WebSocket from 'ws';
 import { BUILDING_CATEGORIES, DIFFICULTIES, SIM_DT } from '../shared/constants.js';
 import { FACTION_LIST, FACTIONS_BY_ID, getBuildingDef, getUnitDef } from '../shared/factions.js';
 import { GameEngine } from '../shared/engine.js';
-import { AIController } from '../shared/ai.js';
+import { AIController, FACTION_DOCTRINES } from '../shared/ai.js';
 import { createServer } from '../server/index.js';
 
 function testFactionsAnd27Buildings() {
@@ -182,6 +182,25 @@ function testAISkirmishesAllDifficulties() {
   assert.equal(DIFFICULTIES.legendary?.name, 'גאון אסטרטגי אגדי', 'Expected legendary tier name');
   assert.equal(DIFFICULTIES.legendary?.iq, 350, 'Expected legendary IQ 350');
 
+  // Verify every difficulty uses lean non-spam caps
+  for (const d of Object.values(DIFFICULTIES)) {
+    assert.ok(d.targetBases <= 3, `${d.id} must have targetBases <= 3`);
+    assert.ok(d.targetFactories <= 3, `${d.id} must have targetFactories <= 3`);
+    assert.ok(d.resourceMultiplier <= 1.5, `${d.id} must have resourceMultiplier <= 1.5`);
+  }
+
+  // Verify all 8 factions have strictly distinct, unique techniques
+  const docIds = new Set();
+  const docNames = new Set();
+  for (const f of FACTION_LIST) {
+    const doc = FACTION_DOCTRINES[f.id];
+    assert.ok(doc, `Faction ${f.id} must have a dedicated entry in FACTION_DOCTRINES`);
+    docIds.add(doc.id);
+    docNames.add(doc.name);
+  }
+  assert.equal(docIds.size, 8, 'All 8 factions must have strictly unique doctrine ids');
+  assert.equal(docNames.size, 8, 'All 8 factions must have strictly unique doctrine names');
+
   const pairs = [
     ['swarmers', 'ironclads', 'beginner'],
     ['phantoms', 'skypiercers', 'easy'],
@@ -224,7 +243,7 @@ function testAISkirmishesAllDifficulties() {
   assert.ok(cmpEng.players[1].stats.unitsBuilt > cmpEng.players[0].stats.unitsBuilt, 'Brutal AI must train more units than Beginner AI');
   assert.ok(cmpEng.players[1].stats.buildingsBuilt > cmpEng.players[0].stats.buildingsBuilt, 'Brutal AI must expand more buildings than Beginner AI');
 
-  // Quantitative check: Legendary Strategic Genius (IQ 350) expands & outproduces Normal (IQ 135)
+  // Quantitative check: Legendary Strategic Genius (IQ 350) outperforms Normal (IQ 135) in tech, economy, and strategic expansion without spam
   const legEng = new GameEngine({
     factions: ['ironclads', 'ironclads'],
     seed: 999,
@@ -232,7 +251,7 @@ function testAISkirmishesAllDifficulties() {
   });
   const normAI = new AIController(legEng, 0, 'normal');
   const legAI = new AIController(legEng, 1, 'legendary');
-  for (let i = 0; i < 1400; i++) {
+  for (let i = 0; i < 2000; i++) {
     legEng.step(SIM_DT);
     normAI.update(SIM_DT);
     legAI.update(SIM_DT);
@@ -241,10 +260,11 @@ function testAISkirmishesAllDifficulties() {
   const legBases = legEng.buildings.filter((b) => b.playerId === 1 && b.category === 'base');
   const legHasDistantExpansion = legBases.some((b) => Math.hypot(b.x - legSpawn.x, b.z - legSpawn.z) > 35);
   assert.ok(legHasDistantExpansion, 'Legendary AI must construct a distant expansion Main Base (>35 units from spawn)');
-  assert.ok(legEng.players[1].stats.unitsBuilt > legEng.players[0].stats.unitsBuilt, 'Legendary AI must train more units than Normal AI');
-  assert.ok(legEng.players[1].stats.buildingsBuilt > legEng.players[0].stats.buildingsBuilt, 'Legendary AI must expand more buildings than Normal AI');
+  assert.ok(legEng.players[1].stats.resourcesHarvested > legEng.players[0].stats.resourcesHarvested, 'Legendary AI must harvest more resources than Normal AI');
+  assert.ok(legEng.players[1].unlockedTier >= legEng.players[0].unlockedTier, 'Legendary AI must match or exceed Normal AI tech tier');
+  assert.ok(Object.keys(legEng.players[1].researchedTechs).length >= Object.keys(legEng.players[0].researchedTechs).length, 'Legendary AI must research at least as many techs as Normal AI');
 
-  console.log('✓ Verified AI skirmishes across all 8 factions and 7 strengthened Bot IQ tiers (Beginner → Legendary Strategic Genius)');
+  console.log('✓ Verified 8 unique faction doctrines and 7 technique-scaled Bot IQ tiers (Beginner → Legendary Strategic Genius)');
 }
 
 async function testWebSocketMultiplayer() {

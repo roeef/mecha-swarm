@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { BUILDING_CATEGORIES, CATEGORY_BY_ID, MAP_SIZE, HALF_MAP, FOG_GRID } from '../shared/constants.js?v=12';
-import { FACTIONS_BY_ID, getBuildingDef, getUnitDef } from '../shared/factions.js?v=12';
-import { createUnitMesh, createBuildingMesh } from './models.js?v=12';
+import { BUILDING_CATEGORIES, CATEGORY_BY_ID, MAP_SIZE, HALF_MAP, FOG_GRID } from '../shared/constants.js?v=13';
+import { FACTIONS_BY_ID, getBuildingDef, getUnitDef } from '../shared/factions.js?v=13';
+import { createUnitMesh, createBuildingMesh } from './models.js?v=13';
 
 const ROLE_LABELS = {
   harvester: 'איסוף משאבים',

@@ -1,11 +1,11 @@
-import { BUILDING_CATEGORIES, DIFFICULTIES, MAP_SIZE, HALF_MAP, SIM_DT } from '../shared/constants.js?v=12';
-import { FACTION_LIST, FACTIONS_BY_ID, getBuildingDef } from '../shared/factions.js?v=12';
-import { GameEngine } from '../shared/engine.js?v=12';
-import { AIController } from '../shared/ai.js?v=12';
-import { RTSRenderer } from './renderer.js?v=12';
-import { FactionPreview3D, GameHUD } from './hud.js?v=12';
-import { PeerMultiplayer } from './net.js?v=12';
-import { sound } from './audio.js?v=12';
+import { BUILDING_CATEGORIES, DIFFICULTIES, MAP_SIZE, HALF_MAP, SIM_DT } from '../shared/constants.js?v=13';
+import { FACTION_LIST, FACTIONS_BY_ID, getBuildingDef } from '../shared/factions.js?v=13';
+import { GameEngine } from '../shared/engine.js?v=13';
+import { AIController } from '../shared/ai.js?v=13';
+import { RTSRenderer } from './renderer.js?v=13';
+import { FactionPreview3D, GameHUD } from './hud.js?v=13';
+import { PeerMultiplayer } from './net.js?v=13';
+import { sound } from './audio.js?v=13';
 
 // App state
 let selectedFactionId = 'swarmers';
@@ -902,10 +902,16 @@ function gameLoop(now) {
         document.getElementById('end-reason').textContent = latestSnapshot.winReason;
         const mins = Math.floor(latestSnapshot.time / 60);
         const secs = Math.floor(latestSnapshot.time % 60);
+        const botDebrief =
+          matchMode === 'skirmish' && aiBot
+            ? `<div>פלג הבוט: <b>${FACTIONS_BY_ID[aiBot.factionId].name}</b></div>
+               <div>טכניקת הבוט: <b>${aiBot.doctrine.name}</b></div>`
+            : '';
         document.getElementById('end-stats').innerHTML = `
           <div>משך הקרב: <b>${mins} דק' ${secs} שנ'</b></div>
           <div>פלג: <b>${FACTIONS_BY_ID[latestSnapshot.player.factionId].name}</b></div>
           <div>שליטה סופית: <b>${latestSnapshot.player.controlUsed} / ${latestSnapshot.player.controlMax}</b></div>
+          ${botDebrief}
         `;
       }
     }
