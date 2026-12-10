@@ -10,9 +10,9 @@ import {
   MAIN_BASE_LOST_COUNTDOWN,
   HARVESTER_CARRY_CAP,
   HARVEST_RATE
-} from './constants.js?v=11';
-import { FACTIONS_BY_ID, getBuildingDef, getUnitDef, getTechDef } from './factions.js?v=11';
-import { generateMap, isPointInObstacle, clampToMap, findNearestOpenPoint } from './map.js?v=11';
+} from './constants.js?v=12';
+import { FACTIONS_BY_ID, getBuildingDef, getUnitDef, getTechDef } from './factions.js?v=12';
+import { generateMap, isPointInObstacle, clampToMap, findNearestOpenPoint } from './map.js?v=12';
 
 export class GameEngine {
   constructor(options = {}) {

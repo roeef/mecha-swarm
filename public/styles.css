@@ -833,7 +833,7 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  max-height: 290px;
+  max-height: 360px;
   overflow-y: auto;
 }
 .iq-card {
@@ -881,6 +881,32 @@ html, body {
   font-size: 11px;
   color: var(--muted);
   line-height: 1.3;
+}
+.iq-card[data-diff="megagenius"] {
+  border-color: rgba(168, 85, 247, 0.48);
+  background: linear-gradient(135deg, rgba(30, 20, 56, 0.88), rgba(15, 23, 42, 0.9));
+}
+.iq-card[data-diff="megagenius"] .iq-badge {
+  background: rgba(168, 85, 247, 0.22);
+  color: #d8b4fe;
+}
+.iq-card[data-diff="megagenius"].selected {
+  border-color: #a855f7;
+  background: rgba(126, 34, 206, 0.28);
+  box-shadow: 0 0 0 1px rgba(168, 85, 247, 0.45);
+}
+.iq-card[data-diff="legendary"] {
+  border-color: rgba(245, 158, 11, 0.65);
+  background: linear-gradient(135deg, rgba(56, 36, 12, 0.9), rgba(20, 22, 38, 0.92));
+}
+.iq-card[data-diff="legendary"] .iq-badge {
+  background: rgba(245, 158, 11, 0.24);
+  color: #fcd34d;
+}
+.iq-card[data-diff="legendary"].selected {
+  border-color: #f59e0b;
+  background: rgba(180, 83, 9, 0.34);
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.28), 0 0 0 1px rgba(245, 158, 11, 0.55);
 }
 
 /* PeerJS P2P Multiplayer UI */

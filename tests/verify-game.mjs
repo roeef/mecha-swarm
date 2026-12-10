@@ -177,12 +177,19 @@ function testFactionSignatureMechanics() {
 }
 
 function testAISkirmishesAllDifficulties() {
+  assert.equal(DIFFICULTIES.megagenius?.name, 'מגה גאון', 'Expected megagenius tier name');
+  assert.equal(DIFFICULTIES.megagenius?.iq, 280, 'Expected megagenius IQ 280');
+  assert.equal(DIFFICULTIES.legendary?.name, 'גאון אסטרטגי אגדי', 'Expected legendary tier name');
+  assert.equal(DIFFICULTIES.legendary?.iq, 350, 'Expected legendary IQ 350');
+
   const pairs = [
     ['swarmers', 'ironclads', 'beginner'],
     ['phantoms', 'skypiercers', 'easy'],
     ['subterrans', 'parasites', 'normal'],
     ['biolumes', 'junkweavers', 'hard'],
-    ['ironclads', 'skypiercers', 'brutal']
+    ['ironclads', 'skypiercers', 'brutal'],
+    ['phantoms', 'biolumes', 'megagenius'],
+    ['swarmers', 'subterrans', 'legendary']
   ];
   for (const [f0, f1, diff] of pairs) {
     const eng = new GameEngine({ factions: [f0, f1], seed: 777 });
@@ -217,7 +224,27 @@ function testAISkirmishesAllDifficulties() {
   assert.ok(cmpEng.players[1].stats.unitsBuilt > cmpEng.players[0].stats.unitsBuilt, 'Brutal AI must train more units than Beginner AI');
   assert.ok(cmpEng.players[1].stats.buildingsBuilt > cmpEng.players[0].stats.buildingsBuilt, 'Brutal AI must expand more buildings than Beginner AI');
 
-  console.log('✓ Verified AI skirmishes across all 8 factions and 5 strengthened Bot IQ tiers (Beginner/Easy/Normal/Hard/Brutal)');
+  // Quantitative check: Legendary Strategic Genius (IQ 350) expands & outproduces Normal (IQ 135)
+  const legEng = new GameEngine({
+    factions: ['ironclads', 'ironclads'],
+    seed: 999,
+    resourceMultipliers: [DIFFICULTIES.normal.resourceMultiplier, DIFFICULTIES.legendary.resourceMultiplier]
+  });
+  const normAI = new AIController(legEng, 0, 'normal');
+  const legAI = new AIController(legEng, 1, 'legendary');
+  for (let i = 0; i < 1400; i++) {
+    legEng.step(SIM_DT);
+    normAI.update(SIM_DT);
+    legAI.update(SIM_DT);
+  }
+  const legSpawn = legEng.map.spawns[1];
+  const legBases = legEng.buildings.filter((b) => b.playerId === 1 && b.category === 'base');
+  const legHasDistantExpansion = legBases.some((b) => Math.hypot(b.x - legSpawn.x, b.z - legSpawn.z) > 35);
+  assert.ok(legHasDistantExpansion, 'Legendary AI must construct a distant expansion Main Base (>35 units from spawn)');
+  assert.ok(legEng.players[1].stats.unitsBuilt > legEng.players[0].stats.unitsBuilt, 'Legendary AI must train more units than Normal AI');
+  assert.ok(legEng.players[1].stats.buildingsBuilt > legEng.players[0].stats.buildingsBuilt, 'Legendary AI must expand more buildings than Normal AI');
+
+  console.log('✓ Verified AI skirmishes across all 8 factions and 7 strengthened Bot IQ tiers (Beginner → Legendary Strategic Genius)');
 }
 
 async function testWebSocketMultiplayer() {

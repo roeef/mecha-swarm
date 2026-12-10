@@ -1,11 +1,11 @@
-import { BUILDING_CATEGORIES, DIFFICULTIES, MAP_SIZE, HALF_MAP, SIM_DT } from '../shared/constants.js?v=11';
-import { FACTION_LIST, FACTIONS_BY_ID, getBuildingDef } from '../shared/factions.js?v=11';
-import { GameEngine } from '../shared/engine.js?v=11';
-import { AIController } from '../shared/ai.js?v=11';
-import { RTSRenderer } from './renderer.js?v=11';
-import { FactionPreview3D, GameHUD } from './hud.js?v=11';
-import { PeerMultiplayer } from './net.js?v=11';
-import { sound } from './audio.js?v=11';
+import { BUILDING_CATEGORIES, DIFFICULTIES, MAP_SIZE, HALF_MAP, SIM_DT } from '../shared/constants.js?v=12';
+import { FACTION_LIST, FACTIONS_BY_ID, getBuildingDef } from '../shared/factions.js?v=12';
+import { GameEngine } from '../shared/engine.js?v=12';
+import { AIController } from '../shared/ai.js?v=12';
+import { RTSRenderer } from './renderer.js?v=12';
+import { FactionPreview3D, GameHUD } from './hud.js?v=12';
+import { PeerMultiplayer } from './net.js?v=12';
+import { sound } from './audio.js?v=12';
 
 // App state
 let selectedFactionId = 'swarmers';
@@ -206,7 +206,7 @@ function initLobbyUI() {
     cardsEl.appendChild(card);
   }
 
-  // Render 5 Bot Intelligence (IQ) cards
+  // Render all Bot Intelligence (IQ) cards
   const iqContainer = document.getElementById('bot-iq-cards');
   for (const diff of Object.values(DIFFICULTIES)) {
     const btn = document.createElement('button');

@@ -1,6 +1,6 @@
-import { DIFFICULTIES, RESOURCES } from './constants.js?v=11';
-import { FACTIONS_BY_ID } from './factions.js?v=11';
-import { findNearestOpenPoint } from './map.js?v=11';
+import { DIFFICULTIES, RESOURCES } from './constants.js?v=12';
+import { FACTIONS_BY_ID } from './factions.js?v=12';
+import { findNearestOpenPoint } from './map.js?v=12';
 
 export class AIController {
   constructor(engine, playerId, difficultyId = 'normal') {
@@ -10,6 +10,7 @@ export class AIController {
     this.timer = 0.25;
     this.waveCount = 0;
     this.harassSent = false;
+    this.lastRaidTime = 0;
   }
 
   update(dt) {
@@ -32,7 +33,8 @@ export class AIController {
 
     // 2. Proactive Control, Storage, Distant Expansions & Core Infrastructure
     if (p.hasMainBase && mainBase) {
-      const controlBuffer = (this.difficulty.targetFactories ?? 1) >= 3 ? 6 : 4;
+      const targetFac = this.difficulty.targetFactories ?? 1;
+      const controlBuffer = targetFac >= 6 ? 10 : targetFac >= 3 ? 6 : 4;
       const buildingCtrl = myBuildings.some((b) => !b.completed && b.category === 'control');
       if (!buildingCtrl && p.controlUsed >= p.controlMax - controlBuffer) {
         const ctrlTier = Math.min(p.unlockedTier, this.difficulty.maxTier ?? 3, 3);
@@ -128,14 +130,19 @@ export class AIController {
 
     const hasFactory = myBuildings.some((b) => b.completed && b.category === 'production');
     const buildingExpansion = myBases.some((b) => !b.completed);
-    const readyTime = (this.difficulty.microLevel ?? 0) >= 0.85 ? 24 : 40;
+    const readyTime = this.difficulty.useProxyBase ? 18 : (this.difficulty.microLevel ?? 0) >= 0.85 ? 24 : 40;
     if (!hasFactory || buildingExpansion || myBases.length >= targetBases) return false;
     if (this.engine.time < readyTime && p.resources.metal < 380) return false;
 
     const sites = this.engine.map.expansions?.[this.playerId] ?? [];
-    // Choose an unoccupied distant expansion site (preferring 'forward' on 2nd/3rd base so attacks come from afar!)
+    // Choose an unoccupied distant expansion site (prioritizing proxy/forward when unlocked)
     const orderedSites = [...sites].sort((a, b) => {
-      const score = (s) => (s.kind === 'forward' && myBases.length >= 1 ? 0 : s.kind === 'natural' ? 1 : 2);
+      const score = (s) => {
+        if (this.difficulty.useProxyBase && myBases.length >= 2) {
+          return s.kind === 'proxy' ? 0 : s.kind === 'forward' ? 1 : 2;
+        }
+        return s.kind === 'forward' && myBases.length >= 1 ? 0 : s.kind === 'natural' ? 1 : 2;
+      };
       return score(a) - score(b);
     });
 
@@ -188,16 +195,28 @@ export class AIController {
     if (techLabs === 0) {
       this._tryBuildNear(mainBase.x, mainBase.z, faction.buildingsByCategory.tech[0], 11, 21);
     }
+    if (this.difficulty.useTechRush && techLabs < 2 && factories >= 2 && this.engine.time > 14) {
+      const tTier = Math.min(p.unlockedTier, maxTier, 3);
+      this._tryBuildNear(mainBase.x, mainBase.z, faction.buildingsByCategory.tech[tTier - 1], 11, 22);
+    }
 
     if (savingForExpansion) return;
 
     // 3. Fortify and place a Forward Factory at each distant expansion base!
     const expBases = myBases.filter((b) => b.completed && Math.hypot(b.x - homeSpawn.x, b.z - homeSpawn.z) > 35);
+    const maxExpTurrets = this.difficulty.useProxyBase ? 3 : 2;
     for (const eb of expBases) {
       const nearbyTurrets = myBuildings.filter((b) => b.category === 'offense' && Math.hypot(b.x - eb.x, b.z - eb.z) < 24).length;
-      if (nearbyTurrets < 2) {
+      if (nearbyTurrets < maxExpTurrets) {
         const tDef = faction.buildingsByCategory.offense[Math.min(p.unlockedTier, maxTier, 2) - 1];
         this._tryBuildTowardCenter(eb.x, eb.z, tDef, 9, 18);
+      }
+
+      if (this.difficulty.useProxyBase && p.unlockedTier >= 2 && maxTier >= 2) {
+        const nearbyBunker = myBuildings.some((b) => b.category === 'defense' && Math.hypot(b.x - eb.x, b.z - eb.z) < 24);
+        if (!nearbyBunker) {
+          this._tryBuildTowardCenter(eb.x, eb.z, faction.buildingsByCategory.defense[1], 8, 16);
+        }
       }
 
       const nearbyFac = myBuildings.some((b) => b.category === 'production' && Math.hypot(b.x - eb.x, b.z - eb.z) < 26);
@@ -294,7 +313,7 @@ export class AIController {
   }
 
   _manageProduction(p, enemy, faction, myBuildings, myUnits, myBases, savingForExpansion = false) {
-    const maxQueue = this.difficulty.microLevel >= 0.8 ? 3 : 2;
+    const maxQueue = this.difficulty.microLevel >= 1.1 ? 4 : this.difficulty.microLevel >= 0.8 ? 3 : 2;
     const factories = myBuildings.filter((b) => b.completed && b.category === 'production' && b.queue.length < maxQueue);
     if (factories.length === 0) return;
 
@@ -337,6 +356,18 @@ export class AIController {
       this.difficulty.useCounters &&
       (enemy.factionId === 'skypiercers' || enemy.factionId === 'phantoms' || enemy.factionId === 'subterrans');
 
+    let enemyAirStealthCount = 0;
+    let enemyDefenseCount = 0;
+    if (this.difficulty.useAdaptiveCounters) {
+      const enemyId = this.playerId === 0 ? 1 : 0;
+      enemyAirStealthCount = this.engine.units.filter(
+        (u) => u.playerId === enemyId && (u.isAir || u.canCloak || u.canBurrow)
+      ).length;
+      enemyDefenseCount = this.engine.buildings.filter(
+        (b) => b.playerId === enemyId && (b.category === 'offense' || b.category === 'defense')
+      ).length;
+    }
+
     for (const f of factories) {
       if (busyFacs.has(f.id)) continue;
       const eligible = combatUnits.filter((u) => u.tier <= f.tier);
@@ -347,6 +378,14 @@ export class AIController {
         let sb = b.tier * 2.3;
         if (enemyNeedsCounter && a.role === 'antiair') sa += 2.5;
         if (enemyNeedsCounter && b.role === 'antiair') sb += 2.5;
+        if (this.difficulty.useAdaptiveCounters && enemyAirStealthCount > 0) {
+          if (a.role === 'antiair') sa += 3.5;
+          if (b.role === 'antiair') sb += 3.5;
+        }
+        if (this.difficulty.useAdaptiveCounters && enemyDefenseCount >= 4) {
+          if (a.role === 'siege') sa += 2.6;
+          if (b.role === 'siege') sb += 2.6;
+        }
         if (a.role === 'apex' || a.role === 'siege') sa += 1.4;
         if (b.role === 'apex' || b.role === 'siege') sb += 1.4;
         if (p.factionId === 'swarmers' && a.tier === 1) sa += 1.2;
@@ -484,10 +523,29 @@ export class AIController {
 
     // 5. Tactical abilities during combat
     if (this.difficulty.useAbilities) {
-      const abilityTarget =
-        intruder ||
-        this.engine.units.find((u) => u.playerId !== this.playerId && !u.garrisonedIn && this.engine.isVisibleTo(this.playerId, u.x, u.z)) ||
-        this.engine.buildings.find((b) => b.playerId !== this.playerId && this.engine.isVisibleTo(this.playerId, b.x, b.z));
+      let abilityTarget = null;
+      if (this.difficulty.useSmartAbilities) {
+        const visibleFoes = [
+          ...this.engine.units.filter((u) => u.playerId !== this.playerId && !u.garrisonedIn && this.engine.isVisibleTo(this.playerId, u.x, u.z)),
+          ...this.engine.buildings.filter((b) => b.playerId !== this.playerId && this.engine.isVisibleTo(this.playerId, b.x, b.z))
+        ];
+        let bestCluster = -1;
+        for (const cand of visibleFoes) {
+          const cluster = this.engine.units.filter(
+            (foe) => foe.playerId !== this.playerId && !foe.garrisonedIn && Math.hypot(foe.x - cand.x, foe.z - cand.z) <= 14
+          ).length;
+          if (cluster > bestCluster) {
+            bestCluster = cluster;
+            abilityTarget = cand;
+          }
+        }
+      }
+      if (!abilityTarget) {
+        abilityTarget =
+          intruder ||
+          this.engine.units.find((u) => u.playerId !== this.playerId && !u.garrisonedIn && this.engine.isVisibleTo(this.playerId, u.x, u.z)) ||
+          this.engine.buildings.find((b) => b.playerId !== this.playerId && this.engine.isVisibleTo(this.playerId, b.x, b.z));
+      }
       if (abilityTarget) {
         for (let idx = 2; idx >= 0; idx--) {
           if (p.unlockedAbilities[idx] && p.abilityCooldowns[idx] <= 0) {
@@ -506,9 +564,41 @@ export class AIController {
       }
     }
 
+    // 5B. Focus Fire priority targets within combat range
+    if (this.difficulty.useFocusFire) {
+      const enemyId = this.playerId === 0 ? 1 : 0;
+      const enemyUnits = this.engine.units.filter((foe) => foe.playerId === enemyId && !foe.garrisonedIn);
+      if (enemyUnits.length > 0) {
+        const rolePriority = { apex: 100, siege: 75, specialist: 65, harvester: 55 };
+        for (const u of combatUnits) {
+          let best = null;
+          let bestScore = -1;
+          for (const foe of enemyUnits) {
+            if (Math.hypot(foe.x - u.x, foe.z - u.z) > 18) continue;
+            const hpRatio = foe.hpMax > 0 ? foe.hp / foe.hpMax : 1;
+            const score = (rolePriority[foe.role] ?? 40) + (1 - hpRatio) * 35;
+            if (score > bestScore) {
+              bestScore = score;
+              best = foe;
+            }
+          }
+          if (best && (u.state !== 'attackTarget' || u.targetId !== best.id)) {
+            this.engine.issueCommand(this.playerId, {
+              type: 'attackTarget',
+              unitIds: [u.id],
+              targetId: best.id
+            });
+          }
+        }
+      }
+    }
+
     // Priority target selection
     const enemyMainBase = this.engine.buildings.find((b) => b.playerId !== this.playerId && b.category === 'base');
     const enemyBuilding = enemyMainBase || this.engine.buildings.find((b) => b.playerId !== this.playerId);
+    const enemySecondaryBuilding = this.engine.buildings.find(
+      (b) => b.playerId !== this.playerId && (!enemyBuilding || b.id !== enemyBuilding.id)
+    );
     const enemyHarv = this.engine.units.find((u) => u.playerId !== this.playerId && u.role === 'harvester');
     const fallbackSpawn = this.engine.map.spawns[this.playerId === 0 ? 1 : 0];
     const tx = enemyBuilding ? enemyBuilding.x : fallbackSpawn.x;
@@ -530,15 +620,34 @@ export class AIController {
       }
     }
 
-    // 6B. Early harassment raid
+    // 6B. Early harassment & recurring economy raids
     const harassSize = this.difficulty.harassSize ?? 0;
     if (!this.harassSent && harassSize > 0 && this.waveCount === 0 && readyUnits.length >= harassSize) {
       this.harassSent = true;
+      this.lastRaidTime = this.engine.time;
       this.engine.issueCommand(this.playerId, {
         type: 'attackMove',
         unitIds: readyUnits.slice(0, harassSize).map((u) => u.id),
         x: enemyHarv ? enemyHarv.x : tx,
         z: enemyHarv ? enemyHarv.z : tz
+      });
+      return;
+    }
+
+    if (
+      this.difficulty.useRepeatedRaids &&
+      this.harassSent &&
+      this.engine.time - this.lastRaidTime >= 28 &&
+      readyUnits.length >= 5
+    ) {
+      this.lastRaidTime = this.engine.time;
+      const fastestSquad = [...readyUnits].sort((a, b) => b.speed - a.speed).slice(0, 5);
+      const raidTarget = enemyHarv || enemySecondaryBuilding;
+      this.engine.issueCommand(this.playerId, {
+        type: 'attackMove',
+        unitIds: fastestSquad.map((u) => u.id),
+        x: raidTarget ? raidTarget.x : tx,
+        z: raidTarget ? raidTarget.z : tz
       });
       return;
     }
@@ -557,17 +666,40 @@ export class AIController {
       return;
     }
 
-    // 6D. Launch main attack waves
+    // 6D. Launch main attack waves (with coordinated pincer flank when enabled)
     const swarmBonus = p.factionId === 'swarmers' ? 2 : 0;
     const waveSize = Math.max(4, this.difficulty.attackWaveSize + swarmBonus + Math.min(4, this.waveCount));
     if (readyUnits.length >= waveSize) {
       this.waveCount++;
-      this.engine.issueCommand(this.playerId, {
-        type: 'attackMove',
-        unitIds: readyUnits.map((u) => u.id),
-        x: tx,
-        z: tz
-      });
+      if (this.difficulty.usePincerAttack && readyUnits.length >= 6) {
+        const sortedBySpeed = [...readyUnits].sort((a, b) => b.speed - a.speed);
+        const flankCount = Math.max(2, Math.round(sortedBySpeed.length * 0.35));
+        const flankForce = sortedBySpeed.slice(0, flankCount);
+        const mainForce = sortedBySpeed.slice(flankCount);
+        const flankTarget = enemyHarv || enemySecondaryBuilding;
+        const fx = flankTarget ? flankTarget.x : tx + (tx >= 0 ? -24 : 24);
+        const fz = flankTarget ? flankTarget.z : tz + (tz >= 0 ? -24 : 24);
+
+        this.engine.issueCommand(this.playerId, {
+          type: 'attackMove',
+          unitIds: mainForce.map((u) => u.id),
+          x: tx,
+          z: tz
+        });
+        this.engine.issueCommand(this.playerId, {
+          type: 'attackMove',
+          unitIds: flankForce.map((u) => u.id),
+          x: fx,
+          z: fz
+        });
+      } else {
+        this.engine.issueCommand(this.playerId, {
+          type: 'attackMove',
+          unitIds: readyUnits.map((u) => u.id),
+          x: tx,
+          z: tz
+        });
+      }
     }
   }
 

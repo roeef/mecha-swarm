@@ -1,4 +1,4 @@
-import { BUILDING_CATEGORIES } from './constants.js?v=11';
+import { BUILDING_CATEGORIES } from './constants.js?v=12';
 
 function c(metal, energy = 0, crystal = 0) {
   return { metal, energy, crystal };
